@@ -9,7 +9,7 @@
 - License URI: http://opensource.org/licenses/MIT
 - Requires at least: 6.0
 - Tested up to: 7.2
-- Stable tag: 4.0.1
+- Stable tag: 4.1.0
 - Requires PHP: 7.4
 
 A WebSub plugin for WordPress that enables real-time publishing and subscription capabilities.
@@ -97,6 +97,22 @@ For a complete list of available actions and filters, see the [Hooks Wiki](https
 ## Changelog
 
 Project maintained on GitHub at [pubsubhubbub/wordpress-pubsubhubbub](https://github.com/pubsubhubbub/wordpress-pubsubhubbub).
+
+### 4.1.0
+
+* Fixed the subscription verification: the `hub.challenge` was sent as a JSON string, so hubs could not verify a subscription ([#46](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/46))
+* Fixed the callback URL on sites without pretty permalinks ([#46](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/46))
+* Fixed the port missing in the `rel="self"` link and header ([#48](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/48))
+* Fixed signatures with uppercase hex not being accepted ([#48](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/48))
+* Fixed hub discovery in RSS feeds with `atom:link` ([#49](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/49))
+* Content with a missing or invalid signature is ignored when the subscription has a secret ([#49](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/49))
+* Subscriptions use the `rel="self"` URL found during discovery as `hub.topic`. The subscribe actions get the requested URL as an extra argument. If you store the topic to verify a subscription, store the one from `websub_pre_subscribe` ([#49](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/49))
+* Discovery only reads links in the HTML `<head>` and never in feed content; relative self URLs are resolved ([#49](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/49))
+* `hub.lease_seconds` is ignored for unsubscribe, and the secret must be a string of less than 200 bytes ([#49](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/49))
+* The subscriber callback is a `WP_REST_Controller` now; its methods are no longer static ([#46](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/46))
+* Modernized the code for PHP 7.4 ([#46](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/46), [#47](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/47))
+* Raised the minimum WordPress version to 6.0
+* Tested up to WordPress 7.2
 
 ### 4.0.1
 
