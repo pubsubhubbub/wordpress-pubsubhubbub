@@ -17,11 +17,10 @@ class Test_Functions extends \WP_UnitTestCase {
 	/**
 	 * Test get_hubs function.
 	 *
-	 * @covers \Pubsubhubbub\Publisher::get_hubs
+	 * @covers \Pubsubhubbub\get_hubs
 	 */
 	public function test_get_hubs() {
-		$hubs = Publisher::get_hubs();
-		$this->assertIsArray( $hubs );
+		$this->assertSame( Publisher::get_hubs(), \Pubsubhubbub\get_hubs() );
 	}
 
 	/**
@@ -89,8 +88,6 @@ class Test_Functions extends \WP_UnitTestCase {
 		$feed_types = \Pubsubhubbub\get_supported_feed_types();
 
 		$this->assertContains( 'json', $feed_types );
-
-		\remove_filter( 'pubsubhubbub_supported_feed_types', $filter );
 	}
 
 	/**
@@ -110,8 +107,6 @@ class Test_Functions extends \WP_UnitTestCase {
 		$feed_types = \Pubsubhubbub\get_supported_comment_feed_types();
 
 		$this->assertContains( 'json', $feed_types );
-
-		\remove_filter( 'pubsubhubbub_supported_comment_feed_types', $filter );
 	}
 
 	/**
@@ -130,8 +125,6 @@ class Test_Functions extends \WP_UnitTestCase {
 		$feed_types = \Pubsubhubbub\get_supported_feed_types();
 
 		$this->assertContains( 'rdf', $feed_types );
-
-		\remove_filter( 'websub_supported_feed_types', $filter );
 	}
 
 	/**
@@ -159,96 +152,87 @@ class Test_Functions extends \WP_UnitTestCase {
 		\Pubsubhubbub\get_supported_feed_types();
 
 		$this->assertEquals( array( 'deprecated', 'new' ), $order );
-
-		\remove_filter( 'pubsubhubbub_supported_feed_types', $deprecated_filter );
-		\remove_filter( 'websub_supported_feed_types', $new_filter );
 	}
 
 	/**
-	 * Test deprecated pubsubhubbub_show_discovery_for_feed_types filter still works.
+	 * Test pubsubhubbub_show_discovery_for_feed_types filter receives the supported feed types.
 	 *
 	 * @covers \Pubsubhubbub\show_discovery
 	 * @expectedDeprecated pubsubhubbub_show_discovery_for_feed_types
 	 */
 	public function test_deprecated_show_discovery_for_feed_types_filter() {
-		$filter = function ( $feed_types ) {
-			$feed_types[] = 'custom';
-			return $feed_types;
-		};
+		$received = null;
+		\add_filter(
+			'pubsubhubbub_show_discovery_for_feed_types',
+			static function ( $feed_types ) use ( &$received ) {
+				$received = $feed_types;
+				return $feed_types;
+			}
+		);
 
-		\add_filter( 'pubsubhubbub_show_discovery_for_feed_types', $filter );
-
-		// Call the function to trigger the filter.
 		\Pubsubhubbub\show_discovery();
 
-		// Verify the filter was called by applying it manually.
-		$feed_types = \apply_filters( 'pubsubhubbub_show_discovery_for_feed_types', array( 'atom', 'rss2' ) );
-		$this->assertContains( 'custom', $feed_types );
-
-		\remove_filter( 'pubsubhubbub_show_discovery_for_feed_types', $filter );
+		$this->assertSame( \Pubsubhubbub\get_supported_feed_types(), $received );
 	}
 
 	/**
-	 * Test deprecated pubsubhubbub_show_discovery_for_comment_feed_types filter still works.
+	 * Test pubsubhubbub_show_discovery_for_comment_feed_types filter receives the supported comment feed types.
 	 *
 	 * @covers \Pubsubhubbub\show_discovery
 	 * @expectedDeprecated pubsubhubbub_show_discovery_for_comment_feed_types
 	 */
 	public function test_deprecated_show_discovery_for_comment_feed_types_filter() {
-		$filter = function ( $feed_types ) {
-			$feed_types[] = 'custom-comment';
-			return $feed_types;
-		};
+		$received = null;
+		\add_filter(
+			'pubsubhubbub_show_discovery_for_comment_feed_types',
+			static function ( $feed_types ) use ( &$received ) {
+				$received = $feed_types;
+				return $feed_types;
+			}
+		);
 
-		\add_filter( 'pubsubhubbub_show_discovery_for_comment_feed_types', $filter );
-
-		// Call the function to trigger the filter.
 		\Pubsubhubbub\show_discovery();
 
-		// Verify the filter was called by applying it manually.
-		$feed_types = \apply_filters( 'pubsubhubbub_show_discovery_for_comment_feed_types', array( 'atom', 'rss2' ) );
-		$this->assertContains( 'custom-comment', $feed_types );
-
-		\remove_filter( 'pubsubhubbub_show_discovery_for_comment_feed_types', $filter );
+		$this->assertSame( \Pubsubhubbub\get_supported_comment_feed_types(), $received );
 	}
 
 	/**
-	 * Test websub_show_discovery_for_feed_types filter works.
+	 * Test websub_show_discovery_for_feed_types filter receives the supported feed types.
 	 *
 	 * @covers \Pubsubhubbub\show_discovery
 	 */
 	public function test_websub_show_discovery_for_feed_types_filter() {
-		$filter = function ( $feed_types ) {
-			$feed_types[] = 'json-feed';
-			return $feed_types;
-		};
+		$received = null;
+		\add_filter(
+			'websub_show_discovery_for_feed_types',
+			static function ( $feed_types ) use ( &$received ) {
+				$received = $feed_types;
+				return $feed_types;
+			}
+		);
 
-		\add_filter( 'websub_show_discovery_for_feed_types', $filter );
+		\Pubsubhubbub\show_discovery();
 
-		// Verify the filter modifies the feed types.
-		$feed_types = \apply_filters( 'websub_show_discovery_for_feed_types', array( 'atom', 'rss2' ) );
-		$this->assertContains( 'json-feed', $feed_types );
-
-		\remove_filter( 'websub_show_discovery_for_feed_types', $filter );
+		$this->assertSame( \Pubsubhubbub\get_supported_feed_types(), $received );
 	}
 
 	/**
-	 * Test websub_show_discovery_for_comment_feed_types filter works.
+	 * Test websub_show_discovery_for_comment_feed_types filter receives the supported comment feed types.
 	 *
 	 * @covers \Pubsubhubbub\show_discovery
 	 */
 	public function test_websub_show_discovery_for_comment_feed_types_filter() {
-		$filter = function ( $feed_types ) {
-			$feed_types[] = 'json-comment-feed';
-			return $feed_types;
-		};
+		$received = null;
+		\add_filter(
+			'websub_show_discovery_for_comment_feed_types',
+			static function ( $feed_types ) use ( &$received ) {
+				$received = $feed_types;
+				return $feed_types;
+			}
+		);
 
-		\add_filter( 'websub_show_discovery_for_comment_feed_types', $filter );
+		\Pubsubhubbub\show_discovery();
 
-		// Verify the filter modifies the comment feed types.
-		$feed_types = \apply_filters( 'websub_show_discovery_for_comment_feed_types', array( 'atom', 'rss2' ) );
-		$this->assertContains( 'json-comment-feed', $feed_types );
-
-		\remove_filter( 'websub_show_discovery_for_comment_feed_types', $filter );
+		$this->assertSame( \Pubsubhubbub\get_supported_comment_feed_types(), $received );
 	}
 }

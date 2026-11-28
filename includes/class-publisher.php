@@ -25,10 +25,7 @@ class Publisher {
 	 */
 	public static function publish_post( $post_id ): void {
 		// We want to notify the hub for every feed.
-		$feed_urls = self::get_feed_urls_by_post_id( $post_id );
-
-		// Publish them.
-		self::publish_to_hub( $feed_urls );
+		self::publish_to_hub( self::get_feed_urls_by_post_id( $post_id ) );
 	}
 
 	/**
@@ -82,16 +79,11 @@ class Publisher {
 			return new \WP_Error( 'missing_topic_url', \__( 'Please specify a topic url', 'pubsubhubbub' ) );
 		}
 
-		// Check that we're working with an array.
-		if ( ! \is_array( $topic_urls ) ) {
-			$topic_urls = array( $topic_urls );
-		}
-
 		// Set the mode to publish.
 		$post_string = 'hub.mode=publish';
 
 		// Loop through each topic url.
-		foreach ( $topic_urls as $topic_url ) {
+		foreach ( (array) $topic_urls as $topic_url ) {
 			// Lightweight check that we're actually working w/ a valid url.
 			if ( \preg_match( '|^https?://|i', $topic_url ) ) {
 				// Append the topic url parameters (URL-encoded per WebSub spec).
@@ -157,12 +149,8 @@ class Publisher {
 	public static function get_hubs() {
 		$endpoints = \get_option( 'pubsubhubbub_endpoints' );
 
-		// Fail with an empty array when option retrieval fails.
-		if ( ! $endpoints ) {
-			$hub_urls = Pubsubhubbub::DEFAULT_HUBS;
-		} else {
-			$hub_urls = \explode( PHP_EOL, $endpoints );
-		}
+		// Fall back to the default hubs when the option is empty.
+		$hub_urls = $endpoints ? \explode( PHP_EOL, $endpoints ) : Pubsubhubbub::DEFAULT_HUBS;
 
 		/**
 		 * Filter the list of hub URLs to publish updates to.
@@ -183,24 +171,20 @@ class Publisher {
 	 * @return array An array of feed URLs.
 	 */
 	public static function get_feed_urls_by_post_id( $post_id ) {
-		$post      = \get_post( $post_id );
-		$feed_urls = array();
+		$post       = \get_post( $post_id );
+		$tags       = \wp_get_post_tags( $post_id );
+		$categories = \wp_get_post_categories( $post_id );
+		$feed_urls  = array();
 
-		$feed_types = get_supported_feed_types();
-
-		foreach ( $feed_types as $feed_type ) {
+		foreach ( get_supported_feed_types() as $feed_type ) {
 			$feed_urls[] = \get_feed_link( $feed_type );
 
 			// Add tag-feeds.
-			$tags = \wp_get_post_tags( $post_id );
-
 			foreach ( $tags as $tag ) {
 				$feed_urls[] = \get_term_feed_link( $tag->term_id, 'post_tag', $feed_type );
 			}
 
 			// Add category-feeds.
-			$categories = \wp_get_post_categories( $post_id );
-
 			foreach ( $categories as $category ) {
 				$feed_urls[] = \get_term_feed_link( $category, 'category', $feed_type );
 			}

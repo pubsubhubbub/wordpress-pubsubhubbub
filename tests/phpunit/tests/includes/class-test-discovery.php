@@ -42,8 +42,6 @@ class Test_Discovery extends \WP_UnitTestCase {
 		Discovery::add_atom_link_tag();
 		$output = \ob_get_clean();
 
-		\remove_filter( 'websub_show_discovery', '__return_true' );
-
 		$this->assertStringContainsString( 'rel="hub"', $output );
 		$this->assertStringContainsString( '<link', $output );
 	}
@@ -61,8 +59,6 @@ class Test_Discovery extends \WP_UnitTestCase {
 		Discovery::add_atom_link_tag();
 		$output = \ob_get_clean();
 
-		\remove_filter( 'websub_show_discovery', '__return_false' );
-
 		$this->assertEmpty( $output );
 	}
 
@@ -78,8 +74,6 @@ class Test_Discovery extends \WP_UnitTestCase {
 		\ob_start();
 		Discovery::add_rss_link_tag();
 		$output = \ob_get_clean();
-
-		\remove_filter( 'websub_show_discovery', '__return_true' );
 
 		$this->assertStringContainsString( 'rel="hub"', $output );
 		$this->assertStringContainsString( '<atom:link', $output );
@@ -97,8 +91,6 @@ class Test_Discovery extends \WP_UnitTestCase {
 		\ob_start();
 		Discovery::add_rss_link_tag();
 		$output = \ob_get_clean();
-
-		\remove_filter( 'websub_show_discovery', '__return_false' );
 
 		$this->assertEmpty( $output );
 	}
@@ -118,9 +110,6 @@ class Test_Discovery extends \WP_UnitTestCase {
 		\ob_start();
 		Discovery::add_atom_link_tag();
 		$output = \ob_get_clean();
-
-		\remove_filter( 'websub_show_discovery', '__return_true' );
-		\delete_option( 'pubsubhubbub_endpoints' );
 
 		$this->assertStringContainsString( 'https://hub1.example.com', $output );
 		$this->assertStringContainsString( 'https://hub2.example.com', $output );
@@ -142,9 +131,6 @@ class Test_Discovery extends \WP_UnitTestCase {
 		Discovery::add_rss_link_tag();
 		$output = \ob_get_clean();
 
-		\remove_filter( 'websub_show_discovery', '__return_true' );
-		\delete_option( 'pubsubhubbub_endpoints' );
-
 		$this->assertStringContainsString( 'https://hub1.example.com', $output );
 		$this->assertStringContainsString( 'https://hub2.example.com', $output );
 	}
@@ -162,8 +148,6 @@ class Test_Discovery extends \WP_UnitTestCase {
 		\ob_start();
 		Discovery::add_atom_link_tag();
 		$output = \ob_get_clean();
-
-		\remove_filter( 'pubsubhubbub_show_discovery', '__return_true' );
 
 		$this->assertStringContainsString( 'rel="hub"', $output );
 	}
@@ -196,8 +180,5 @@ class Test_Discovery extends \WP_UnitTestCase {
 		\ob_get_clean();
 
 		$this->assertEquals( array( 'deprecated', 'new' ), $order );
-
-		\remove_filter( 'pubsubhubbub_show_discovery', $deprecated_filter );
-		\remove_filter( 'websub_show_discovery', $new_filter );
 	}
 }

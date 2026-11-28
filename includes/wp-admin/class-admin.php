@@ -140,8 +140,7 @@ class Admin {
 	 */
 	public static function sanitize_endpoints( $value ): string {
 		$value = \explode( PHP_EOL, $value );
-		$value = \array_filter( \array_map( 'trim', $value ) );
-		$value = \array_filter( \array_map( 'esc_url_raw', $value ) );
+		$value = \array_filter( \array_map( 'esc_url_raw', \array_map( 'trim', $value ) ) );
 		return \implode( PHP_EOL, $value );
 	}
 
@@ -151,7 +150,9 @@ class Admin {
 	 * @return void
 	 */
 	public static function add_help_tab(): void {
-		\get_current_screen()->add_help_tab(
+		$screen = \get_current_screen();
+
+		$screen->add_help_tab(
 			array(
 				'id'      => 'overview',
 				'title'   => \__( 'Overview', 'pubsubhubbub' ),
@@ -162,7 +163,7 @@ class Admin {
 			)
 		);
 
-		\get_current_screen()->add_help_tab(
+		$screen->add_help_tab(
 			array(
 				'id'      => 'terms',
 				'title'   => \__( 'Terms', 'pubsubhubbub' ),
@@ -178,7 +179,7 @@ class Admin {
 			)
 		);
 
-		\get_current_screen()->add_help_tab(
+		$screen->add_help_tab(
 			array(
 				'id'      => 'indieweb',
 				'title'   => \__( 'The IndieWeb', 'pubsubhubbub' ),
@@ -198,7 +199,7 @@ class Admin {
 			)
 		);
 
-		\get_current_screen()->add_help_tab(
+		$screen->add_help_tab(
 			array(
 				'id'      => 'fediverse',
 				'title'   => \__( 'The Fediverse', 'pubsubhubbub' ),
@@ -215,7 +216,7 @@ class Admin {
 			)
 		);
 
-		\get_current_screen()->set_help_sidebar(
+		$screen->set_help_sidebar(
 			\sprintf(
 				'<p><strong>%1$s</strong></p><p>%2$s</p><p>%3$s</p><p>%4$s</p><p>%5$s</p>',
 				\__( 'For more information:', 'pubsubhubbub' ),

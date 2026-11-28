@@ -54,8 +54,6 @@ class Test_Publisher extends \WP_UnitTestCase {
 		$this->assertCount( 2, $hubs );
 		$this->assertContains( 'https://hub1.example.com', $hubs );
 		$this->assertContains( 'https://hub2.example.com', $hubs );
-
-		\delete_option( 'pubsubhubbub_endpoints' );
 	}
 
 	/**
@@ -74,8 +72,6 @@ class Test_Publisher extends \WP_UnitTestCase {
 		$hubs = Publisher::get_hubs();
 
 		$this->assertContains( 'https://filtered-hub.example.com', $hubs );
-
-		\remove_filter( 'websub_hub_urls', $filter );
 	}
 
 	/**
@@ -199,8 +195,6 @@ class Test_Publisher extends \WP_UnitTestCase {
 		$feed_urls = Publisher::get_feed_urls_by_post_id( $post_id );
 
 		$this->assertContains( 'https://custom-feed.example.com', $feed_urls );
-
-		\remove_filter( 'websub_feed_urls', $filter, 10 );
 	}
 
 	/**
@@ -220,8 +214,6 @@ class Test_Publisher extends \WP_UnitTestCase {
 		$hubs = Publisher::get_hubs();
 
 		$this->assertContains( 'https://deprecated-hub.example.com', $hubs );
-
-		\remove_filter( 'pubsubhubbub_hub_urls', $filter );
 	}
 
 	/**
@@ -244,8 +236,6 @@ class Test_Publisher extends \WP_UnitTestCase {
 		$feed_urls = Publisher::get_feed_urls_by_post_id( $post_id );
 
 		$this->assertContains( 'https://deprecated-feed.example.com', $feed_urls );
-
-		\remove_filter( 'pubsubhubbub_feed_urls', $filter, 10 );
 	}
 
 	/**
@@ -273,9 +263,33 @@ class Test_Publisher extends \WP_UnitTestCase {
 		Publisher::get_hubs();
 
 		$this->assertEquals( array( 'deprecated', 'new' ), $order );
+	}
 
-		\remove_filter( 'pubsubhubbub_hub_urls', $deprecated_filter );
-		\remove_filter( 'websub_hub_urls', $new_filter );
+	/**
+	 * Publish a comment and return the request bodies sent to the hubs.
+	 *
+	 * @param int $comment_id The comment ID.
+	 *
+	 * @return string[] The request bodies.
+	 */
+	private function publish_comment_bodies( $comment_id ) {
+		$bodies = array();
+		\add_filter(
+			'pre_http_request',
+			static function ( $preempt, $args ) use ( &$bodies ) {
+				$bodies[] = $args['body'];
+				return array(
+					'response' => array( 'code' => 204 ),
+					'body'     => '',
+				);
+			},
+			10,
+			2
+		);
+
+		Publisher::publish_comment( $comment_id );
+
+		return $bodies;
 	}
 
 	/**
@@ -285,28 +299,22 @@ class Test_Publisher extends \WP_UnitTestCase {
 	 * @expectedDeprecated pubsubhubbub_comment_feed_urls
 	 */
 	public function test_deprecated_comment_feed_urls_filter() {
-		// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed, VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		$filter = function ( $feed_urls, $comment_id ) {
-			$feed_urls[] = 'https://deprecated-comment-feed.example.com';
-			return $feed_urls;
-		};
+		\add_filter(
+			'pubsubhubbub_comment_feed_urls',
+			static function ( $feed_urls ) {
+				$feed_urls[] = 'https://deprecated-comment-feed.example.com';
+				return $feed_urls;
+			}
+		);
 
-		\add_filter( 'pubsubhubbub_comment_feed_urls', $filter, 10, 2 );
+		$comment_id = self::factory()->comment->create( array( 'comment_post_ID' => self::factory()->post->create() ) );
 
-		// Create a comment.
-		$post_id    = self::factory()->post->create();
-		$comment_id = self::factory()->comment->create( array( 'comment_post_ID' => $post_id ) );
+		$bodies = $this->publish_comment_bodies( $comment_id );
 
-		// Simulate the deprecated filter call as done in Publisher::publish_comment().
-		$feed_urls   = array();
-		$feed_urls[] = \get_bloginfo( 'comments_atom_url' );
-		$feed_urls[] = \get_bloginfo( 'comments_rss2_url' );
-		$feed_urls   = \apply_filters_deprecated( 'pubsubhubbub_comment_feed_urls', array( $feed_urls, $comment_id ), '4.0.0', 'websub_comment_feed_urls' );
-		$feed_urls   = \apply_filters( 'websub_comment_feed_urls', $feed_urls, $comment_id );
-
-		$this->assertContains( 'https://deprecated-comment-feed.example.com', $feed_urls );
-
-		\remove_filter( 'pubsubhubbub_comment_feed_urls', $filter, 10 );
+		$this->assertNotEmpty( $bodies );
+		foreach ( $bodies as $body ) {
+			$this->assertStringContainsString( \rawurlencode( 'https://deprecated-comment-feed.example.com' ), $body );
+		}
 	}
 
 	/**
@@ -315,26 +323,26 @@ class Test_Publisher extends \WP_UnitTestCase {
 	 * @covers ::publish_comment
 	 */
 	public function test_websub_comment_feed_urls_filter() {
-		$post_id    = self::factory()->post->create();
-		$comment_id = self::factory()->comment->create( array( 'comment_post_ID' => $post_id ) );
+		$comment_id = self::factory()->comment->create( array( 'comment_post_ID' => self::factory()->post->create() ) );
 
-		$filter = function ( $feed_urls, $filtered_comment_id ) use ( $comment_id ) {
-			$this->assertEquals( $comment_id, $filtered_comment_id );
-			$feed_urls[] = 'https://custom-comment-feed.example.com';
-			return $feed_urls;
-		};
+		\add_filter(
+			'websub_comment_feed_urls',
+			function ( $feed_urls, $filtered_comment_id ) use ( $comment_id ) {
+				$this->assertEquals( $comment_id, $filtered_comment_id );
+				$feed_urls[] = 'https://custom-comment-feed.example.com';
+				return $feed_urls;
+			},
+			10,
+			2
+		);
 
-		\add_filter( 'websub_comment_feed_urls', $filter, 10, 2 );
+		$bodies = $this->publish_comment_bodies( $comment_id );
 
-		// Apply the filter chain manually to test.
-		$feed_urls   = array();
-		$feed_urls[] = \get_bloginfo( 'comments_atom_url' );
-		$feed_urls[] = \get_bloginfo( 'comments_rss2_url' );
-		$feed_urls   = \apply_filters( 'websub_comment_feed_urls', $feed_urls, $comment_id );
-
-		$this->assertContains( 'https://custom-comment-feed.example.com', $feed_urls );
-
-		\remove_filter( 'websub_comment_feed_urls', $filter, 10 );
+		$this->assertCount( \count( Publisher::get_hubs() ), $bodies );
+		foreach ( $bodies as $body ) {
+			$this->assertStringContainsString( \rawurlencode( \get_bloginfo( 'comments_atom_url' ) ), $body );
+			$this->assertStringContainsString( \rawurlencode( 'https://custom-comment-feed.example.com' ), $body );
+		}
 	}
 
 	/**

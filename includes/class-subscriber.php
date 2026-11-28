@@ -83,13 +83,9 @@ class Subscriber {
 		$args = \apply_filters( 'websub_subscribe_args', $args, $topic_url, $subscription_id );
 
 		// Discover hub if not provided.
-		$hub_url = $args['hub_url'];
-		if ( empty( $hub_url ) ) {
-			$discovered = self::discover_hub( $topic_url );
-			if ( \is_wp_error( $discovered ) ) {
-				return $discovered;
-			}
-			$hub_url = $discovered;
+		$hub_url = $args['hub_url'] ?: self::discover_hub( $topic_url );
+		if ( \is_wp_error( $hub_url ) ) {
+			return $hub_url;
 		}
 
 		// Build callback URL.
@@ -221,12 +217,9 @@ class Subscriber {
 		}
 
 		// Check Link headers first.
-		$link_header = \wp_remote_retrieve_header( $response, 'link' );
-		if ( ! empty( $link_header ) ) {
-			$hub_url = self::parse_link_header( $link_header, 'hub' );
-			if ( $hub_url ) {
-				return $hub_url;
-			}
+		$hub_url = self::parse_link_header( \wp_remote_retrieve_header( $response, 'link' ), 'hub' );
+		if ( $hub_url ) {
+			return $hub_url;
 		}
 
 		// Parse body for link elements.
@@ -277,7 +270,7 @@ class Subscriber {
 		\libxml_use_internal_errors( true );
 
 		// Disable external entity loading for security (prevents XXE attacks).
-		if ( \PHP_VERSION_ID < 80000 && \function_exists( 'libxml_disable_entity_loader' ) ) {
+		if ( \PHP_VERSION_ID < 80000 ) {
 			// phpcs:ignore PHPCompatibility.FunctionUse.RemovedFunctions.libxml_disable_entity_loaderDeprecated, Generic.PHP.DeprecatedFunctions.Deprecated
 			\libxml_disable_entity_loader( true );
 		}
@@ -292,32 +285,26 @@ class Subscriber {
 			// Atom feed.
 			if ( isset( $namespaces[''] ) && false !== \strpos( $namespaces[''], 'Atom' ) ) {
 				foreach ( $xml->link as $link ) {
-					$attrs = $link->attributes();
-					if ( isset( $attrs['rel'] ) && 'hub' === (string) $attrs['rel'] ) {
-						return (string) $attrs['href'];
+					if ( 'hub' === (string) $link['rel'] ) {
+						return (string) $link['href'];
 					}
 				}
 			}
 
 			// RSS with Atom namespace.
 			if ( isset( $namespaces['atom'] ) && isset( $xml->channel ) ) {
-				$atom = $xml->channel->children( $namespaces['atom'] );
-				foreach ( $atom->link as $link ) {
-					$attrs = $link->attributes();
-					if ( isset( $attrs['rel'] ) && 'hub' === (string) $attrs['rel'] ) {
-						return (string) $attrs['href'];
+				foreach ( $xml->channel->children( $namespaces['atom'] )->link as $link ) {
+					if ( 'hub' === (string) $link['rel'] ) {
+						return (string) $link['href'];
 					}
 				}
 			}
 
 			// Check channel directly for RSS.
 			if ( isset( $xml->channel ) ) {
-				foreach ( $xml->channel->children() as $child ) {
-					if ( 'link' === $child->getName() ) {
-						$attrs = $child->attributes();
-						if ( isset( $attrs['rel'] ) && 'hub' === (string) $attrs['rel'] ) {
-							return (string) $attrs['href'];
-						}
+				foreach ( $xml->channel->link as $link ) {
+					if ( 'hub' === (string) $link['rel'] ) {
+						return (string) $link['href'];
 					}
 				}
 			}

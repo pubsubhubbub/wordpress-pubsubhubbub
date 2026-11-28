@@ -121,7 +121,12 @@ class Pubsubhubbub {
 	 * Register REST API hooks.
 	 */
 	public function register_rest_hooks(): void {
-		\add_action( 'rest_api_init', array( new Subscriber_Controller(), 'register_routes' ) );
+		\add_action(
+			'rest_api_init',
+			static function () {
+				( new Subscriber_Controller() )->register_routes();
+			}
+		);
 	}
 
 	/**
