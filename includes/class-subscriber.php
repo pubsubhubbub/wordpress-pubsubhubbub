@@ -83,10 +83,14 @@ class Subscriber {
 		$args = \apply_filters( 'websub_subscribe_args', $args, $topic_url, $subscription_id );
 
 		// Discover hub if not provided.
-		$hub_url = $args['hub_url'] ?: self::discover_hub( $topic_url );
+		$self_url = null;
+		$hub_url  = $args['hub_url'] ?: self::discover_hub( $topic_url, $self_url );
 		if ( \is_wp_error( $hub_url ) ) {
 			return $hub_url;
 		}
+
+		// Subscribe to the "self" URL found during discovery, it is the topic the hub knows.
+		$topic_url = $self_url ?? $topic_url;
 
 		// Build callback URL.
 		$callback_url = self::get_callback_url( $subscription_id );
@@ -199,11 +203,14 @@ class Subscriber {
 	/**
 	 * Discover hub URL from a topic URL.
 	 *
-	 * @param string $topic_url The topic URL to discover hub from.
+	 * @see https://www.w3.org/TR/websub/#discovery
+	 *
+	 * @param string      $topic_url The topic URL to discover hub from.
+	 * @param string|null $self_url  Optional. Set to the "self" URL found next to the hub, null if there is none.
 	 *
 	 * @return string|\WP_Error The hub URL on success, WP_Error on failure.
 	 */
-	public static function discover_hub( $topic_url ) {
+	public static function discover_hub( $topic_url, &$self_url = null ) {
 		$response = \wp_safe_remote_get(
 			$topic_url,
 			array(
@@ -217,8 +224,10 @@ class Subscriber {
 		}
 
 		// Check Link headers first.
-		$hub_url = self::parse_link_header( \wp_remote_retrieve_header( $response, 'link' ), 'hub' );
+		$link_header = \wp_remote_retrieve_header( $response, 'link' );
+		$hub_url     = self::parse_link_header( $link_header, 'hub' );
 		if ( $hub_url ) {
+			$self_url = self::parse_link_header( $link_header, 'self' ) ?: null;
 			return $hub_url;
 		}
 
@@ -227,6 +236,7 @@ class Subscriber {
 		if ( ! empty( $body ) ) {
 			$hub_url = self::parse_feed_for_hub( $body );
 			if ( $hub_url ) {
+				$self_url = self::parse_feed_for_hub( $body, 'self' ) ?: null;
 				return $hub_url;
 			}
 		}
@@ -259,13 +269,14 @@ class Subscriber {
 	}
 
 	/**
-	 * Parse feed content for hub link.
+	 * Parse feed content for a hub (or other) link.
 	 *
 	 * @param string $content The feed content.
+	 * @param string $rel     The rel value to find. Default 'hub'.
 	 *
-	 * @return string|false The hub URL if found, false otherwise.
+	 * @return string|false The URL if found, false otherwise.
 	 */
-	protected static function parse_feed_for_hub( $content ) {
+	protected static function parse_feed_for_hub( $content, $rel = 'hub' ) {
 		// Try to parse as XML (Atom/RSS).
 		\libxml_use_internal_errors( true );
 
@@ -286,7 +297,7 @@ class Subscriber {
 			if ( isset( $namespaces[''] ) && false !== \strpos( $namespaces[''], 'Atom' ) ) {
 				foreach ( $xml->link as $link ) {
 					$attrs = $link->attributes();
-					if ( 'hub' === (string) $attrs['rel'] ) {
+					if ( $rel === (string) $attrs['rel'] ) {
 						return (string) $attrs['href'];
 					}
 				}
@@ -296,7 +307,7 @@ class Subscriber {
 			if ( isset( $namespaces['atom'] ) && isset( $xml->channel ) ) {
 				foreach ( $xml->channel->children( $namespaces['atom'] )->link as $link ) {
 					$attrs = $link->attributes();
-					if ( 'hub' === (string) $attrs['rel'] ) {
+					if ( $rel === (string) $attrs['rel'] ) {
 						return (string) $attrs['href'];
 					}
 				}
@@ -306,7 +317,7 @@ class Subscriber {
 			if ( isset( $xml->channel ) ) {
 				foreach ( $xml->channel->link as $link ) {
 					$attrs = $link->attributes();
-					if ( 'hub' === (string) $attrs['rel'] ) {
+					if ( $rel === (string) $attrs['rel'] ) {
 						return (string) $attrs['href'];
 					}
 				}
@@ -316,11 +327,13 @@ class Subscriber {
 		\libxml_clear_errors();
 
 		// Try HTML parsing as fallback.
-		if ( \preg_match( '/<link[^>]+rel=["\']?hub["\']?[^>]+href=["\']?([^"\'>\s]+)["\']?/i', $content, $matches ) ) {
+		$rel = \preg_quote( $rel, '/' );
+
+		if ( \preg_match( '/<link[^>]+rel=["\']?' . $rel . '["\']?[^>]+href=["\']?([^"\'>\s]+)["\']?/i', $content, $matches ) ) {
 			return $matches[1];
 		}
 
-		if ( \preg_match( '/<link[^>]+href=["\']?([^"\'>\s]+)["\']?[^>]+rel=["\']?hub["\']?/i', $content, $matches ) ) {
+		if ( \preg_match( '/<link[^>]+href=["\']?([^"\'>\s]+)["\']?[^>]+rel=["\']?' . $rel . '["\']?/i', $content, $matches ) ) {
 			return $matches[1];
 		}
 

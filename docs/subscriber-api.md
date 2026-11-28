@@ -26,6 +26,16 @@ do_action(
 );
 ```
 
+If the hub is auto-discovered, the plugin subscribes to the `rel="self"` URL the feed advertises, as the spec requires. That URL can differ from the one you passed (for example `https://example.com/feed/` instead of `https://example.com/feed`). The hub uses it as `hub.topic` when it verifies the subscription, so store the topic you get from `websub_pre_subscribe`, and use it to unsubscribe:
+
+```php
+add_action( 'websub_pre_subscribe', function( $topic, $subscription_id ) {
+    if ( 0 === strpos( $subscription_id, 'my-plugin-' ) ) {
+        update_option( 'my_plugin_sub_' . $subscription_id, $topic );
+    }
+}, 10, 2 );
+```
+
 ## Unsubscribing from a Feed
 
 ```php
@@ -99,6 +109,7 @@ class My_Feed_Reader {
         add_filter( 'websub_subscription_secret', array( $this, 'get_secret' ), 10, 2 );
         add_action( 'websub_received', array( $this, 'handle_content' ), 10, 4 );
         add_action( 'websub_verified', array( $this, 'subscription_verified' ), 10, 4 );
+        add_action( 'websub_pre_subscribe', array( $this, 'store_topic' ), 10, 2 );
     }
 
     /**
@@ -109,13 +120,21 @@ class My_Feed_Reader {
         $secret = wp_generate_password( 32, false );
 
         // Store subscription data
-        update_option( 'my_reader_topic_' . $subscription_id, $feed_url );
         update_option( 'my_reader_secret_' . $subscription_id, $secret );
 
         // Trigger subscription
         do_action( 'websub_subscribe', $feed_url, $subscription_id, array(
             'secret' => $secret,
         ) );
+    }
+
+    /**
+     * Store the topic that is sent to the hub (the discovered "self" URL).
+     */
+    public function store_topic( $topic, $subscription_id ) {
+        if ( 0 === strpos( $subscription_id, 'my-reader-' ) ) {
+            update_option( 'my_reader_topic_' . $subscription_id, $topic );
+        }
     }
 
     /**

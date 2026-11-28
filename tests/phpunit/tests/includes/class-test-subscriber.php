@@ -354,4 +354,74 @@ class Test_Subscriber extends \WP_UnitTestCase {
 
 		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/feed' ) );
 	}
+
+	/**
+	 * Data for test_subscribe_uses_discovered_self_url.
+	 *
+	 * @return array[] Link header, body, expected hub.topic.
+	 */
+	public function discovery_provider() {
+		return array(
+			'link header'  => array( '<https://hub.example.com/>; rel="hub", <https://example.com/feed/>; rel="self"', '', 'https://example.com/feed/' ),
+			'atom feed'    => array( '', '<feed xmlns="http://www.w3.org/2005/Atom"><link rel="hub" href="https://hub.example.com/"/><link rel="self" href="https://example.com/feed/"/></feed>', 'https://example.com/feed/' ),
+			'rss feed'     => array( '', '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><atom:link rel="hub" href="https://hub.example.com/"/><atom:link rel="self" href="https://example.com/feed/"/></channel></rss>', 'https://example.com/feed/' ),
+			'no self link' => array( '<https://hub.example.com/>; rel="hub"', '', 'https://example.com/feed' ),
+		);
+	}
+
+	/**
+	 * Test subscribe sends the "self" URL found during discovery as hub.topic.
+	 *
+	 * @see https://www.w3.org/TR/websub/#subscriber-sends-subscription-request
+	 *
+	 * @dataProvider discovery_provider
+	 *
+	 * @covers ::subscribe
+	 * @covers ::discover_hub
+	 *
+	 * @param string $link_header The Link header of the topic.
+	 * @param string $body        The body of the topic.
+	 * @param string $expected    The expected hub.topic.
+	 */
+	public function test_subscribe_uses_discovered_self_url( $link_header, $body, $expected ) {
+		$request = array();
+		\add_filter(
+			'pre_http_request',
+			static function ( $preempt, $args, $url ) use ( &$request, $link_header, $body ) {
+				if ( 'POST' === $args['method'] ) {
+					$request = array(
+						'url'  => $url,
+						'body' => $args['body'],
+					);
+					return array(
+						'headers'  => array(),
+						'response' => array( 'code' => 202 ),
+						'body'     => '',
+					);
+				}
+
+				return array(
+					'headers'  => array( 'link' => $link_header ),
+					'response' => array( 'code' => 200 ),
+					'body'     => $body,
+				);
+			},
+			10,
+			3
+		);
+
+		$topic = '';
+		\add_action(
+			'websub_subscribe_success',
+			static function ( $topic_url ) use ( &$topic ) {
+				$topic = $topic_url;
+			}
+		);
+
+		Subscriber::subscribe( 'https://example.com/feed', 'sub-1' );
+
+		$this->assertSame( 'https://hub.example.com/', $request['url'] );
+		$this->assertSame( $expected, $request['body']['hub.topic'] );
+		$this->assertSame( $expected, $topic );
+	}
 }
