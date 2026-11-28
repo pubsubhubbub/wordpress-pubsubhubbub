@@ -41,7 +41,7 @@ add_action( 'websub_pre_subscribe', function( $topic, $subscription_id ) {
 ```php
 do_action(
     'websub_unsubscribe',
-    'https://example.com/feed.xml',  // Topic URL
+    get_option( 'my_plugin_sub_my-plugin-subscription-123' ), // Topic URL stored from websub_pre_subscribe
     'my-plugin-subscription-123',     // Subscription ID
     'https://hub.example.com'         // Hub URL
 );
