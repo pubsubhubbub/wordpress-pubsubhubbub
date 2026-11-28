@@ -15,114 +15,114 @@ use Pubsubhubbub\Subscriber;
  * Handles WebSub callback endpoint for subscription verification
  * and content distribution.
  *
+ * @see https://www.w3.org/TR/websub/#subscriber
+ *
  * @package Pubsubhubbub
  */
-class Subscriber_Controller {
+class Subscriber_Controller extends \WP_REST_Controller {
 
 	/**
 	 * Namespace for the REST API.
 	 *
 	 * @var string
 	 */
-	const NAMESPACE = 'pubsubhubbub/1.0';
+	public const NAMESPACE = 'pubsubhubbub/1.0';
 
 	/**
 	 * Route for the callback endpoint.
 	 *
 	 * @var string
 	 */
-	const ROUTE = '/callback';
+	public const ROUTE = '/callback';
+
+	/**
+	 * The namespace of this controller's route.
+	 *
+	 * @var string
+	 */
+	protected $namespace = self::NAMESPACE;
+
+	/**
+	 * The base of this controller's route.
+	 *
+	 * @var string
+	 */
+	protected $rest_base = 'callback';
 
 	/**
 	 * Register the REST API routes.
 	 *
 	 * @return void
 	 */
-	public static function register_routes() {
+	public function register_routes() {
 		\register_rest_route(
-			self::NAMESPACE,
-			self::ROUTE,
+			$this->namespace,
+			'/' . $this->rest_base,
 			array(
+				'args' => array(
+					'subscription_id' => array(
+						'description'       => 'The consumer-provided subscription identifier.',
+						'type'              => 'string',
+						'required'          => true,
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
-					'callback'            => array( static::class, 'handle_verification' ),
+					'callback'            => array( $this, 'get_item' ),
 					'permission_callback' => '__return_true',
-					'args'                => self::get_verification_args(),
+					'args'                => array(
+						'hub_mode'          => array(
+							'description'       => 'The hub.mode parameter.',
+							'type'              => 'string',
+							'required'          => true,
+							'enum'              => array( 'subscribe', 'unsubscribe', 'denied' ),
+							'sanitize_callback' => 'sanitize_text_field',
+						),
+						'hub_topic'         => array(
+							'description'       => 'The hub.topic parameter.',
+							'type'              => 'string',
+							'required'          => true,
+							'sanitize_callback' => 'esc_url_raw',
+						),
+						'hub_challenge'     => array(
+							'description'       => 'The hub.challenge parameter.',
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
+						),
+						'hub_lease_seconds' => array(
+							'description'       => 'The hub.lease_seconds parameter.',
+							'type'              => 'integer',
+							'sanitize_callback' => 'absint',
+						),
+						'hub_reason'        => array(
+							'description'       => 'The hub.reason parameter.',
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
+						),
+					),
 				),
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
-					'callback'            => array( static::class, 'handle_distribution' ),
+					'callback'            => array( $this, 'create_item' ),
 					'permission_callback' => '__return_true',
-					'args'                => self::get_distribution_args(),
 				),
 			)
 		);
-	}
 
-	/**
-	 * Get verification request arguments schema.
-	 *
-	 * @return array The arguments schema.
-	 */
-	protected static function get_verification_args() {
-		return array(
-			'subscription_id'   => array(
-				'required'          => true,
-				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
-			),
-			'hub_mode'          => array(
-				'required'          => true,
-				'type'              => 'string',
-				'enum'              => array( 'subscribe', 'unsubscribe', 'denied' ),
-				'sanitize_callback' => 'sanitize_text_field',
-			),
-			'hub_topic'         => array(
-				'required'          => true,
-				'type'              => 'string',
-				'sanitize_callback' => 'esc_url_raw',
-			),
-			'hub_challenge'     => array(
-				'required'          => false,
-				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
-			),
-			'hub_lease_seconds' => array(
-				'required'          => false,
-				'type'              => 'integer',
-				'sanitize_callback' => 'absint',
-			),
-			'hub_reason'        => array(
-				'required'          => false,
-				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
-			),
-		);
-	}
-
-	/**
-	 * Get distribution request arguments schema.
-	 *
-	 * @return array The arguments schema.
-	 */
-	protected static function get_distribution_args() {
-		return array(
-			'subscription_id' => array(
-				'required'          => true,
-				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
-			),
-		);
+		\add_filter( 'rest_pre_serve_request', array( $this, 'serve_challenge' ), 10, 3 );
 	}
 
 	/**
 	 * Handle verification request from hub (GET).
 	 *
+	 * @see https://www.w3.org/TR/websub/#hub-verifies-intent
+	 *
 	 * @param \WP_REST_Request $request The REST request.
 	 *
 	 * @return \WP_REST_Response|\WP_Error The response.
 	 */
-	public static function handle_verification( $request ) {
+	public function get_item( $request ) {
 		$subscription_id = $request->get_param( 'subscription_id' );
 		$mode            = $request->get_param( 'hub_mode' );
 		$topic           = $request->get_param( 'hub_topic' );
@@ -144,7 +144,6 @@ class Subscriber_Controller {
 			return new \WP_REST_Response( '', 200 );
 		}
 
-		// Verify that consumer wants to accept this subscription.
 		/**
 		 * Filter whether to accept a subscription verification.
 		 *
@@ -183,34 +182,27 @@ class Subscriber_Controller {
 		\do_action( 'websub_verified', $subscription_id, $topic, $lease_seconds, $mode );
 
 		// Return challenge to confirm verification.
-		$response = new \WP_REST_Response( $challenge, 200 );
-		$response->set_headers( array( 'Content-Type' => 'text/plain; charset=utf-8' ) );
-
-		return $response;
+		return new \WP_REST_Response( $challenge, 200, array( 'Content-Type' => 'text/plain; charset=utf-8' ) );
 	}
 
 	/**
 	 * Handle content distribution from hub (POST).
 	 *
+	 * @see https://www.w3.org/TR/websub/#content-distribution
+	 *
 	 * @param \WP_REST_Request $request The REST request.
 	 *
 	 * @return \WP_REST_Response The response.
 	 */
-	public static function handle_distribution( $request ) {
+	public function create_item( $request ) {
 		$subscription_id = $request->get_param( 'subscription_id' );
 		$content         = $request->get_body();
-		$content_type    = $request->get_content_type();
 		$signature       = $request->get_header( 'X-Hub-Signature' );
 		$link_header     = $request->get_header( 'Link' );
-
-		// Extract topic URL from Link header.
-		$topic = '';
-		if ( ! empty( $link_header ) ) {
-			$topic = Subscriber::get_topic_from_link_header( $link_header );
-		}
+		$topic           = $link_header ? Subscriber::get_topic_from_link_header( $link_header ) : '';
 
 		// Verify signature if present.
-		if ( ! empty( $signature ) ) {
+		if ( $signature ) {
 			/**
 			 * Filter to get the secret for a subscription.
 			 *
@@ -219,10 +211,8 @@ class Subscriber_Controller {
 			 */
 			$secret = \apply_filters( 'websub_subscription_secret', '', $subscription_id );
 
-			if ( ! empty( $secret ) ) {
-				$is_valid = Subscriber::verify_signature( $content, $signature, $secret );
-
-				if ( $is_valid ) {
+			if ( $secret ) {
+				if ( Subscriber::verify_signature( $content, $signature, $secret ) ) {
 					/**
 					 * Fires when signature verification succeeds.
 					 *
@@ -234,23 +224,15 @@ class Subscriber_Controller {
 					/**
 					 * Fires when signature verification fails.
 					 *
+					 * Per spec the content is locally ignored, but MAY be acknowledged with 2xx.
+					 *
 					 * @param string $subscription_id The subscription identifier.
 					 * @param string $topic           The topic URL.
 					 * @param string $signature       The received signature.
 					 */
 					\do_action( 'websub_signature_invalid', $subscription_id, $topic, $signature );
-
-					// Per spec: locally ignore but MAY acknowledge with 2xx.
-					// We still fire the action but consumer should check signature_invalid.
 				}
 			}
-		}
-
-		$content_type_value = '';
-		if ( is_array( $content_type ) && isset( $content_type['value'] ) ) {
-			$content_type_value = $content_type['value'];
-		} elseif ( is_string( $content_type ) ) {
-			$content_type_value = $content_type;
 		}
 
 		/**
@@ -261,9 +243,36 @@ class Subscriber_Controller {
 		 * @param string $content         The content body.
 		 * @param string $content_type    The content type.
 		 */
-		\do_action( 'websub_received', $subscription_id, $topic, $content, $content_type_value );
+		\do_action( 'websub_received', $subscription_id, $topic, $content, $request->get_content_type()['value'] ?? '' );
 
 		// Return 200 OK to acknowledge receipt.
 		return new \WP_REST_Response( '', 200 );
+	}
+
+	/**
+	 * Send the callback's plain-text answers as they are instead of JSON-encoding them.
+	 *
+	 * The hub compares the response body with the challenge it sent, a JSON string would not match.
+	 *
+	 * @param bool              $served  Whether the request has already been served.
+	 * @param \WP_HTTP_Response $result  The response.
+	 * @param \WP_REST_Request  $request The request.
+	 *
+	 * @return bool Whether the request has been served.
+	 */
+	public function serve_challenge( $served, $result, $request ) {
+		if ( $served || '/' . $this->namespace . '/' . $this->rest_base !== $request->get_route() ) {
+			return $served;
+		}
+
+		$data = $result->get_data();
+
+		if ( ! \is_string( $data ) ) {
+			return $served;
+		}
+
+		echo $data; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized plain text, served as text/plain with nosniff.
+
+		return true;
 	}
 }

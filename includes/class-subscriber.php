@@ -192,11 +192,11 @@ class Subscriber {
 	 *
 	 * @return string The callback URL.
 	 */
-	public static function get_callback_url( $subscription_id ) {
-		return \sprintf(
-			'%s?subscription_id=%s',
-			\rest_url( Subscriber_Controller::NAMESPACE . Subscriber_Controller::ROUTE ),
-			\rawurlencode( $subscription_id )
+	public static function get_callback_url( $subscription_id ): string {
+		return \add_query_arg(
+			'subscription_id',
+			\rawurlencode( $subscription_id ),
+			\rest_url( Subscriber_Controller::NAMESPACE . Subscriber_Controller::ROUTE )
 		);
 	}
 
@@ -253,7 +253,7 @@ class Subscriber {
 	 * @return string|false The URL if found, false otherwise.
 	 */
 	protected static function parse_link_header( $header, $rel ) {
-		$headers = is_array( $header ) ? $header : array( $header );
+		$headers = \is_array( $header ) ? $header : array( $header );
 
 		foreach ( $headers as $link ) {
 			// Match pattern: <URL>; rel="value" or <URL>; rel=value (with optional whitespace per RFC 8288).
@@ -346,7 +346,7 @@ class Subscriber {
 	 *
 	 * @return bool True if signature is valid, false otherwise.
 	 */
-	public static function verify_signature( $body, $signature_header, $secret ) {
+	public static function verify_signature( $body, $signature_header, $secret ): bool {
 		if ( empty( $signature_header ) || empty( $secret ) ) {
 			return false;
 		}

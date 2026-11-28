@@ -14,7 +14,7 @@ namespace Pubsubhubbub;
  *
  * @return void
  */
-function publish_to_hub( $feed_urls ) {
+function publish_to_hub( $feed_urls ): void {
 	Publisher::publish_to_hub( $feed_urls );
 }
 
@@ -73,9 +73,7 @@ function show_discovery() {
 	 * @param bool $show_discovery Whether to show discovery links.
 	 */
 	$show_discovery = \apply_filters_deprecated( 'pubsubhubbub_show_discovery', array( $show_discovery ), '4.0.0', 'websub_show_discovery' );
-	$show_discovery = \apply_filters( 'websub_show_discovery', $show_discovery );
-
-	return $show_discovery;
+	return \apply_filters( 'websub_show_discovery', $show_discovery );
 }
 
 /**
@@ -83,10 +81,10 @@ function show_discovery() {
  *
  * @return string The self link URL.
  */
-function get_self_link() {
+function get_self_link(): string {
 	$host = \wp_parse_url( \home_url() );
 	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-	$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? \wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+	$request_uri = \wp_unslash( $_SERVER['REQUEST_URI'] ?? '' );
 
 	return \esc_url( \apply_filters( 'self_link', \set_url_scheme( \sprintf( 'http://%s%s', $host['host'], $request_uri ) ) ) );
 }
@@ -105,9 +103,7 @@ function get_supported_feed_types() {
 	 * @param array $feed_types List of supported feed types. Default: array( 'atom', 'rss2' ).
 	 */
 	$feed_types = \apply_filters_deprecated( 'pubsubhubbub_supported_feed_types', array( array( 'atom', 'rss2' ) ), '4.0.0', 'websub_supported_feed_types' );
-	$feed_types = \apply_filters( 'websub_supported_feed_types', $feed_types );
-
-	return $feed_types;
+	return \apply_filters( 'websub_supported_feed_types', $feed_types );
 }
 
 /**
@@ -124,7 +120,5 @@ function get_supported_comment_feed_types() {
 	 * @param array $feed_types List of supported comment feed types. Default: array( 'atom', 'rss2' ).
 	 */
 	$feed_types = \apply_filters_deprecated( 'pubsubhubbub_supported_comment_feed_types', array( array( 'atom', 'rss2' ) ), '4.0.0', 'websub_supported_comment_feed_types' );
-	$feed_types = \apply_filters( 'websub_supported_comment_feed_types', $feed_types );
-
-	return $feed_types;
+	return \apply_filters( 'websub_supported_comment_feed_types', $feed_types );
 }

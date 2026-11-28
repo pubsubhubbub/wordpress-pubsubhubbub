@@ -23,7 +23,7 @@ class Admin {
 	 *
 	 * @return void
 	 */
-	public static function add_plugin_menu() {
+	public static function add_plugin_menu(): void {
 		$options_page = \add_options_page(
 			\__( 'WebSub Settings', 'pubsubhubbub' ),
 			\__( 'WebSub', 'pubsubhubbub' ),
@@ -41,7 +41,7 @@ class Admin {
 	 *
 	 * @return void
 	 */
-	public static function settings_page() {
+	public static function settings_page(): void {
 		?>
 		<div class="wrap">
 			<h1><?php \esc_html_e( 'WebSub', 'pubsubhubbub' ); ?> <small><?php \esc_html_e( '(FKA. PubSubHubbub)', 'pubsubhubbub' ); ?></small></h1>
@@ -62,7 +62,7 @@ class Admin {
 	 *
 	 * @return void
 	 */
-	public static function register_settings_fields() {
+	public static function register_settings_fields(): void {
 		\add_settings_section(
 			'publisher',
 			\__( 'Publisher Settings', 'pubsubhubbub' ),
@@ -87,7 +87,7 @@ class Admin {
 	 *
 	 * @return void
 	 */
-	public static function render_publisher_section() {
+	public static function render_publisher_section(): void {
 		\printf( '<p>%s</p>', \esc_html__( 'A WebSub Publisher is an implementation that advertises a topic and hub URL on one or more resource URLs.', 'pubsubhubbub' ) );
 	}
 
@@ -96,7 +96,7 @@ class Admin {
 	 *
 	 * @return void
 	 */
-	public static function render_endpoints_field() {
+	public static function render_endpoints_field(): void {
 		$endpoints = \get_option( 'pubsubhubbub_endpoints' );
 		?>
 		<textarea
@@ -117,7 +117,7 @@ class Admin {
 	 *
 	 * @return void
 	 */
-	public static function register_settings() {
+	public static function register_settings(): void {
 		\register_setting(
 			'pubsubhubbub',
 			'pubsubhubbub_endpoints',
@@ -138,13 +138,11 @@ class Admin {
 	 *
 	 * @return string The sanitized value.
 	 */
-	public static function sanitize_endpoints( $value ) {
+	public static function sanitize_endpoints( $value ): string {
 		$value = \explode( PHP_EOL, $value );
 		$value = \array_filter( \array_map( 'trim', $value ) );
 		$value = \array_filter( \array_map( 'esc_url_raw', $value ) );
-		$value = \implode( PHP_EOL, $value );
-
-		return $value;
+		return \implode( PHP_EOL, $value );
 	}
 
 	/**
@@ -152,7 +150,7 @@ class Admin {
 	 *
 	 * @return void
 	 */
-	public static function add_help_tab() {
+	public static function add_help_tab(): void {
 		\get_current_screen()->add_help_tab(
 			array(
 				'id'      => 'overview',

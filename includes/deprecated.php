@@ -18,7 +18,7 @@ use Pubsubhubbub\Publisher;
  *
  * @return void
  */
-function publish_to_hub( $deprecated, $feed_urls ) {
+function publish_to_hub( $deprecated, $feed_urls ): void {
 	_deprecated_function( __FUNCTION__, '3.0.0', 'pubsubhubbub_publish_to_hub()' );
 
 	Publisher::publish_to_hub( $feed_urls );
@@ -33,7 +33,7 @@ function publish_to_hub( $deprecated, $feed_urls ) {
  *
  * @return void
  */
-function pshb_publish_to_hub( $feed_urls ) {
+function pshb_publish_to_hub( $feed_urls ): void {
 	_deprecated_function( __FUNCTION__, '3.0.0', 'pubsubhubbub_publish_to_hub()' );
 
 	Publisher::publish_to_hub( $feed_urls );
@@ -48,7 +48,7 @@ function pshb_publish_to_hub( $feed_urls ) {
  *
  * @return void
  */
-function pubsubhubbub_publish_to_hub( $feed_urls ) {
+function pubsubhubbub_publish_to_hub( $feed_urls ): void {
 	Publisher::publish_to_hub( $feed_urls );
 }
 
@@ -83,7 +83,7 @@ function pubsubhubbub_show_discovery() {
  *
  * @return string The self link URL.
  */
-function pubsubhubbub_get_self_link() {
+function pubsubhubbub_get_self_link(): string {
 	return \Pubsubhubbub\get_self_link();
 }
 
