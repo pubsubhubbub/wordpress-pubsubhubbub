@@ -496,6 +496,13 @@ class Test_Subscriber extends \WP_UnitTestCase {
 
 		$body = '<!DOCTYPE html><html><head><title>Test</title></head><body><link rel="hub" href="https://evil.example.com/"></body></html>';
 		$this->assertWPError( Subscriber::discover_hub( 'https://example.com/' ) );
+
+		// The end tag of the head is optional in HTML.
+		$body = '<!DOCTYPE html><html><head><link rel="hub" href="https://hub.example.com/"><body></body></html>';
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/' ) );
+
+		$body = '<!DOCTYPE html><html><head><title>Test</title><body><link rel="hub" href="https://evil.example.com/"></body></html>';
+		$this->assertWPError( Subscriber::discover_hub( 'https://example.com/' ) );
 	}
 
 	/**

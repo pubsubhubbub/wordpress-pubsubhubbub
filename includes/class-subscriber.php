@@ -341,8 +341,9 @@ class Subscriber {
 		\libxml_clear_errors();
 
 		// Try HTML parsing as fallback, only in the <head> if there is one (WebSub security considerations).
-		if ( \preg_match( '/<head[\s>].*?<\/head>/is', $content, $head ) ) {
-			$content = $head[0];
+		// The end tag of the head is optional, so the head also ends where the body starts.
+		if ( \preg_match( '/<head[\s>]/i', $content, $head, \PREG_OFFSET_CAPTURE ) ) {
+			$content = \preg_split( '/<\/head>|<body[\s>]/i', \substr( $content, $head[0][1] ), 2 )[0];
 		}
 
 		$rel = \preg_quote( $rel, '/' );
