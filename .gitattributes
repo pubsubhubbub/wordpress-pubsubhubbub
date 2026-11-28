@@ -1,7 +1,22 @@
-# Directories
-/.wordpress-org export-ignore
-/.github export-ignore
+# Distribution ignores (excluded from archives)
+# Dotfiles and directories
+/.editorconfig       export-ignore
+/.gitattributes      export-ignore
+/.github/            export-ignore
+/.gitignore          export-ignore
+/.wordpress-org/     export-ignore
+/.wp-env.json        export-ignore
 
-# Files
-/.gitattributes export-ignore
-/.gitignore export-ignore
+# Build and config files
+/bin/                export-ignore
+/composer.json       export-ignore
+/composer.lock       export-ignore
+/package-lock.json   export-ignore
+/package.json        export-ignore
+/phpcs.xml           export-ignore
+/phpunit.xml         export-ignore
+/phpunit.xml.dist    export-ignore
+
+# Documentation and tests
+/docs/               export-ignore
+/tests/              export-ignore
