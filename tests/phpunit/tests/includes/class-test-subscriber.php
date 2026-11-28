@@ -413,15 +413,34 @@ class Test_Subscriber extends \WP_UnitTestCase {
 			3
 		);
 
-		$topic = '';
+		$topic     = '';
+		$requested = array();
 		\add_action(
 			'websub_subscribe_success',
 			static function ( $topic_url ) use ( &$topic ) {
 				$topic = $topic_url;
 			}
 		);
+		\add_action(
+			'websub_pre_subscribe',
+			static function ( $topic_url, $subscription_id, $hub_url, $requested_url ) use ( &$requested ) {
+				$requested[] = $requested_url;
+			},
+			10,
+			4
+		);
+		\add_action(
+			'websub_subscribe_success',
+			static function ( $topic_url, $subscription_id, $response, $requested_url ) use ( &$requested ) {
+				$requested[] = $requested_url;
+			},
+			10,
+			4
+		);
 
 		Subscriber::subscribe( 'https://example.com/feed', 'sub-1' );
+
+		$this->assertSame( array( 'https://example.com/feed', 'https://example.com/feed' ), $requested );
 
 		$this->assertSame( 'https://hub.example.com/', $request['url'] );
 		$this->assertSame( $expected, $request['body']['hub.topic'] );

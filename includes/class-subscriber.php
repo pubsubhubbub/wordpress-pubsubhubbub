@@ -98,6 +98,7 @@ class Subscriber {
 		}
 
 		// Subscribe to the "self" URL found during discovery, it is the topic the hub knows.
+		$requested_url = $topic_url;
 		if ( $self_url ) {
 			$self_url = \WP_Http::make_absolute_url( $self_url, $topic_url );
 
@@ -112,11 +113,12 @@ class Subscriber {
 		/**
 		 * Fires before sending a subscription request.
 		 *
-		 * @param string $topic_url       The topic URL.
+		 * @param string $topic_url       The topic URL sent to the hub (the discovered "self" URL, if any).
 		 * @param string $subscription_id The subscription identifier.
 		 * @param string $hub_url         The hub URL.
+		 * @param string $requested_url   The topic URL that was passed in.
 		 */
-		\do_action( 'websub_pre_' . $mode, $topic_url, $subscription_id, $hub_url );
+		\do_action( 'websub_pre_' . $mode, $topic_url, $subscription_id, $hub_url, $requested_url );
 
 		// Build request body.
 		$body = array(
@@ -158,11 +160,12 @@ class Subscriber {
 			/**
 			 * Fires when a subscription request fails.
 			 *
-			 * @param string    $topic_url       The topic URL.
+			 * @param string    $topic_url       The topic URL sent to the hub.
 			 * @param string    $subscription_id The subscription identifier.
 			 * @param \WP_Error $error           The error object.
+			 * @param string    $requested_url   The topic URL that was passed in.
 			 */
-			\do_action( 'websub_' . $mode . '_error', $topic_url, $subscription_id, $response );
+			\do_action( 'websub_' . $mode . '_error', $topic_url, $subscription_id, $response, $requested_url );
 			return $response;
 		}
 
@@ -173,11 +176,12 @@ class Subscriber {
 			/**
 			 * Fires when a subscription request succeeds.
 			 *
-			 * @param string $topic_url       The topic URL.
+			 * @param string $topic_url       The topic URL sent to the hub.
 			 * @param string $subscription_id The subscription identifier.
 			 * @param array  $response        The HTTP response.
+			 * @param string $requested_url   The topic URL that was passed in.
 			 */
-			\do_action( 'websub_' . $mode . '_success', $topic_url, $subscription_id, $response );
+			\do_action( 'websub_' . $mode . '_success', $topic_url, $subscription_id, $response, $requested_url );
 			return $response;
 		}
 
@@ -194,7 +198,8 @@ class Subscriber {
 			)
 		);
 
-		\do_action( 'websub_' . $mode . '_error', $topic_url, $subscription_id, $error );
+		/** This action is documented in includes/class-subscriber.php */
+		\do_action( 'websub_' . $mode . '_error', $topic_url, $subscription_id, $error, $requested_url );
 
 		return $error;
 	}

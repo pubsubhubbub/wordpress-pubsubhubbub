@@ -26,7 +26,7 @@ do_action(
 );
 ```
 
-If the hub is auto-discovered, the plugin subscribes to the `rel="self"` URL the feed advertises, as the spec requires. That URL can differ from the one you passed (for example `https://example.com/feed/` instead of `https://example.com/feed`). The hub uses it as `hub.topic` when it verifies the subscription, so store the topic you get from `websub_pre_subscribe`, and use it to unsubscribe:
+If the hub is auto-discovered, the plugin subscribes to the `rel="self"` URL the feed advertises, as the spec requires. That URL can differ from the one you passed (for example `https://example.com/feed/` instead of `https://example.com/feed`). The hub uses it as `hub.topic` when it verifies the subscription, so store the topic you get from `websub_pre_subscribe`, and use it to unsubscribe. The URL you passed is the fourth argument of `websub_pre_subscribe`, `websub_subscribe_success` and `websub_subscribe_error`, if you need to match it to your own data:
 
 ```php
 add_action( 'websub_pre_subscribe', function( $topic, $subscription_id ) {
