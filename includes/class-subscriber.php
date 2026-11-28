@@ -330,6 +330,12 @@ class Subscriber {
 					}
 				}
 			}
+
+			// A feed only declares links on its root, never search the item content.
+			if ( isset( $xml->channel ) || ( isset( $namespaces[''] ) && false !== \strpos( $namespaces[''], 'Atom' ) ) ) {
+				\libxml_clear_errors();
+				return false;
+			}
 		}
 
 		\libxml_clear_errors();

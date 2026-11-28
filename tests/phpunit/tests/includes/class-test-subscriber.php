@@ -497,4 +497,53 @@ class Test_Subscriber extends \WP_UnitTestCase {
 		$body = '<!DOCTYPE html><html><head><title>Test</title></head><body><link rel="hub" href="https://evil.example.com/"></body></html>';
 		$this->assertWPError( Subscriber::discover_hub( 'https://example.com/' ) );
 	}
+
+	/**
+	 * Test links inside feed item content are not used for discovery.
+	 *
+	 * @covers ::discover_hub
+	 */
+	public function test_discover_hub_ignores_links_in_feed_content() {
+		$body = '';
+		\add_filter(
+			'pre_http_request',
+			static function () use ( &$body ) {
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 200 ),
+					'body'     => $body,
+				);
+			}
+		);
+
+		$item = '<item><description><![CDATA[<link rel="hub" href="https://evil.example/"><link rel="self" href="https://evil.example/feed">]]></description></item>';
+
+		$body = '<rss><channel>' . $item . '</channel></rss>';
+		$this->assertWPError( Subscriber::discover_hub( 'https://example.com/feed' ) );
+
+		$body     = '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><atom:link rel="hub" href="https://hub.example.com/"/>' . $item . '</channel></rss>';
+		$self_url = 'not set';
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/feed', $self_url ) );
+		$this->assertNull( $self_url );
+	}
+
+	/**
+	 * Test XHTML pages, which parse as XML, are still discovered.
+	 *
+	 * @covers ::discover_hub
+	 */
+	public function test_discover_hub_xhtml() {
+		\add_filter(
+			'pre_http_request',
+			static function () {
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 200 ),
+					'body'     => '<html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="hub" href="https://hub.example.com/"/></head><body/></html>',
+				);
+			}
+		);
+
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/' ) );
+	}
 }
