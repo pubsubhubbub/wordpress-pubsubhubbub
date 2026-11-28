@@ -470,4 +470,31 @@ class Test_Subscriber extends \WP_UnitTestCase {
 
 		$this->assertNotWPError( $result );
 	}
+
+	/**
+	 * Test HTML discovery only uses links in the head.
+	 *
+	 * @see https://www.w3.org/TR/websub/#security-considerations
+	 *
+	 * @covers ::discover_hub
+	 */
+	public function test_discover_hub_html_head_only() {
+		$body = '';
+		\add_filter(
+			'pre_http_request',
+			static function () use ( &$body ) {
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 200 ),
+					'body'     => $body,
+				);
+			}
+		);
+
+		$body = '<!DOCTYPE html><html><head><link rel="hub" href="https://hub.example.com/"></head><body></body></html>';
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/' ) );
+
+		$body = '<!DOCTYPE html><html><head><title>Test</title></head><body><link rel="hub" href="https://evil.example.com/"></body></html>';
+		$this->assertWPError( Subscriber::discover_hub( 'https://example.com/' ) );
+	}
 }

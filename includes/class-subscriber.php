@@ -334,7 +334,11 @@ class Subscriber {
 
 		\libxml_clear_errors();
 
-		// Try HTML parsing as fallback.
+		// Try HTML parsing as fallback, only in the <head> if there is one (WebSub security considerations).
+		if ( \preg_match( '/<head[\s>].*?<\/head>/is', $content, $head ) ) {
+			$content = $head[0];
+		}
+
 		$rel = \preg_quote( $rel, '/' );
 
 		if ( \preg_match( '/<link[^>]+rel=["\']?' . $rel . '["\']?[^>]+href=["\']?([^"\'>\s]+)["\']?/i', $content, $matches ) ) {
