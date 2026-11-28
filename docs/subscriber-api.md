@@ -20,7 +20,7 @@ do_action(
     'my-plugin-subscription-123',     // Unique subscription ID
     array(
         'hub_url'       => '',        // Optional: specific hub URL (auto-discovered if empty)
-        'secret'        => 'my-secret', // Optional: HMAC secret for signature verification
+        'secret'        => 'my-secret', // Optional: HMAC secret for signature verification (less than 200 bytes)
         'lease_seconds' => 86400,     // Optional: requested lease duration
     )
 );

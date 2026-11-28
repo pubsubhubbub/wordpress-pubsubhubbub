@@ -424,4 +424,50 @@ class Test_Subscriber extends \WP_UnitTestCase {
 		$this->assertSame( $expected, $request['body']['hub.topic'] );
 		$this->assertSame( $expected, $topic );
 	}
+
+	/**
+	 * Test subscribe refuses a secret of 200 bytes or more.
+	 *
+	 * @see https://www.w3.org/TR/websub/#subscriber-sends-subscription-request
+	 *
+	 * @covers ::subscribe
+	 */
+	public function test_subscribe_secret_too_long() {
+		$requests = 0;
+		\add_filter(
+			'pre_http_request',
+			static function () use ( &$requests ) {
+				++$requests;
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 202 ),
+					'body'     => '',
+				);
+			}
+		);
+
+		$result = Subscriber::subscribe(
+			'https://example.com/feed',
+			'sub-1',
+			array(
+				'hub_url' => 'https://hub.example.com',
+				'secret'  => \str_repeat( 'a', 200 ),
+			)
+		);
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'websub_invalid_secret', $result->get_error_code() );
+		$this->assertSame( 0, $requests );
+
+		$result = Subscriber::subscribe(
+			'https://example.com/feed',
+			'sub-1',
+			array(
+				'hub_url' => 'https://hub.example.com',
+				'secret'  => \str_repeat( 'a', 199 ),
+			)
+		);
+
+		$this->assertNotWPError( $result );
+	}
 }

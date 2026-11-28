@@ -82,6 +82,14 @@ class Subscriber {
 		 */
 		$args = \apply_filters( 'websub_subscribe_args', $args, $topic_url, $subscription_id );
 
+		// The spec limits the secret to less than 200 bytes.
+		if ( \strlen( (string) $args['secret'] ) >= 200 ) {
+			return new \WP_Error(
+				'websub_invalid_secret',
+				\__( 'The secret must be less than 200 bytes long', 'pubsubhubbub' )
+			);
+		}
+
 		// Discover hub if not provided.
 		$self_url = null;
 		$hub_url  = $args['hub_url'] ?: self::discover_hub( $topic_url, $self_url );
