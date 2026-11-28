@@ -285,8 +285,9 @@ class Subscriber {
 			// Atom feed.
 			if ( isset( $namespaces[''] ) && false !== \strpos( $namespaces[''], 'Atom' ) ) {
 				foreach ( $xml->link as $link ) {
-					if ( 'hub' === (string) $link['rel'] ) {
-						return (string) $link['href'];
+					$attrs = $link->attributes();
+					if ( 'hub' === (string) $attrs['rel'] ) {
+						return (string) $attrs['href'];
 					}
 				}
 			}
@@ -294,8 +295,9 @@ class Subscriber {
 			// RSS with Atom namespace.
 			if ( isset( $namespaces['atom'] ) && isset( $xml->channel ) ) {
 				foreach ( $xml->channel->children( $namespaces['atom'] )->link as $link ) {
-					if ( 'hub' === (string) $link['rel'] ) {
-						return (string) $link['href'];
+					$attrs = $link->attributes();
+					if ( 'hub' === (string) $attrs['rel'] ) {
+						return (string) $attrs['href'];
 					}
 				}
 			}
@@ -303,8 +305,9 @@ class Subscriber {
 			// Check channel directly for RSS.
 			if ( isset( $xml->channel ) ) {
 				foreach ( $xml->channel->link as $link ) {
-					if ( 'hub' === (string) $link['rel'] ) {
-						return (string) $link['href'];
+					$attrs = $link->attributes();
+					if ( 'hub' === (string) $attrs['rel'] ) {
+						return (string) $attrs['href'];
 					}
 				}
 			}

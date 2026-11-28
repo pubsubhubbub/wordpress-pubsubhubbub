@@ -317,4 +317,41 @@ class Test_Subscriber extends \WP_UnitTestCase {
 
 		$this->assertEquals( 'https://hub.example.com', $captured_url );
 	}
+
+	/**
+	 * Data for test_discover_hub_from_feed.
+	 *
+	 * @return array[] Feed body.
+	 */
+	public function feed_provider() {
+		return array(
+			'atom'               => array( '<feed xmlns="http://www.w3.org/2005/Atom"><link rel="hub" href="https://hub.example.com/"/></feed>' ),
+			'rss with atom:link' => array( '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><atom:link rel="hub" href="https://hub.example.com/"/></channel></rss>' ),
+			'rss with link'      => array( '<rss><channel><link rel="hub" href="https://hub.example.com/"/></channel></rss>' ),
+		);
+	}
+
+	/**
+	 * Test discover_hub finds the hub in Atom and RSS feeds.
+	 *
+	 * @dataProvider feed_provider
+	 *
+	 * @covers ::discover_hub
+	 *
+	 * @param string $body The feed body.
+	 */
+	public function test_discover_hub_from_feed( $body ) {
+		\add_filter(
+			'pre_http_request',
+			static function () use ( $body ) {
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 200 ),
+					'body'     => $body,
+				);
+			}
+		);
+
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/feed' ) );
+	}
 }
