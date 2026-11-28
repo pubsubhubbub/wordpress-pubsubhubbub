@@ -204,35 +204,37 @@ class Subscriber_Controller extends \WP_REST_Controller {
 		/**
 		 * Filter to get the secret for a subscription.
 		 *
-		 * Only called when the hub sent a signature.
-		 *
 		 * @param string $secret          The secret. Default empty.
 		 * @param string $subscription_id The subscription identifier.
 		 */
-		$secret = $signature ? \apply_filters( 'websub_subscription_secret', '', $subscription_id ) : '';
+		$secret = \apply_filters( 'websub_subscription_secret', '', $subscription_id );
 
-		// Verify signature if present.
+		// A subscription with a secret only accepts content with a valid signature.
 		if ( $secret ) {
-			if ( Subscriber::verify_signature( $content, $signature, $secret ) ) {
+			if ( ! Subscriber::verify_signature( $content, $signature, $secret ) ) {
 				/**
-				 * Fires when signature verification succeeds.
+				 * Fires when the signature is missing or does not match.
+				 *
+				 * The content is ignored, but acknowledged with 2xx, as the spec allows.
+				 *
+				 * @see https://www.w3.org/TR/websub/#signature-validation
 				 *
 				 * @param string $subscription_id The subscription identifier.
 				 * @param string $topic           The topic URL.
+				 * @param string $signature       The received signature, empty if missing.
 				 */
-				\do_action( 'websub_signature_valid', $subscription_id, $topic );
-			} else {
-				/**
-				 * Fires when signature verification fails.
-				 *
-				 * Per spec the content is locally ignored, but MAY be acknowledged with 2xx.
-				 *
-				 * @param string $subscription_id The subscription identifier.
-				 * @param string $topic           The topic URL.
-				 * @param string $signature       The received signature.
-				 */
-				\do_action( 'websub_signature_invalid', $subscription_id, $topic, $signature );
+				\do_action( 'websub_signature_invalid', $subscription_id, $topic, (string) $signature );
+
+				return new \WP_REST_Response( '', 200 );
 			}
+
+			/**
+			 * Fires when signature verification succeeds.
+			 *
+			 * @param string $subscription_id The subscription identifier.
+			 * @param string $topic           The topic URL.
+			 */
+			\do_action( 'websub_signature_valid', $subscription_id, $topic );
 		}
 
 		/**

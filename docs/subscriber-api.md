@@ -57,7 +57,7 @@ add_filter( 'websub_verify_subscription', function( $allow, $subscription_id, $t
 
 ## Providing Secrets for Signature Verification
 
-If you provided a secret when subscribing, you must return it for signature verification:
+If you provided a secret when subscribing, you must return it for signature verification. When a secret is returned, content without a valid `X-Hub-Signature` is ignored: `websub_received` does not fire, `websub_signature_invalid` fires instead, and the hub still gets a `200`.
 
 ```php
 add_filter( 'websub_subscription_secret', function( $secret, $subscription_id ) {

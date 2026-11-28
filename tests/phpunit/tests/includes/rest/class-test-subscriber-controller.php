@@ -208,6 +208,57 @@ class Test_Subscriber_Controller extends \WP_Test_REST_Controller_Testcase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( $invalid + 1, \did_action( 'websub_signature_invalid' ) );
+		$this->assertSame( 0, \did_action( 'websub_received' ) );
+	}
+
+	/**
+	 * Content without a signature is ignored when the subscription has a secret.
+	 *
+	 * @see https://www.w3.org/TR/websub/#authenticated-content-distribution
+	 *
+	 * @covers ::create_item
+	 */
+	public function test_create_item_missing_signature() {
+		\add_filter(
+			'websub_subscription_secret',
+			static function () {
+				return 'secret';
+			}
+		);
+
+		$request = new \WP_REST_Request( 'POST', self::ROUTE );
+		$request->set_query_params( array( 'subscription_id' => 'sub-1' ) );
+		$request->set_body( '<feed/>' );
+
+		$response = \rest_do_request( $request );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 1, \did_action( 'websub_signature_invalid' ) );
+		$this->assertSame( 0, \did_action( 'websub_received' ) );
+	}
+
+	/**
+	 * Content with a valid signature is delivered.
+	 *
+	 * @covers ::create_item
+	 */
+	public function test_create_item_valid_signature() {
+		\add_filter(
+			'websub_subscription_secret',
+			static function () {
+				return 'secret';
+			}
+		);
+
+		$request = new \WP_REST_Request( 'POST', self::ROUTE );
+		$request->set_query_params( array( 'subscription_id' => 'sub-1' ) );
+		$request->set_header( 'X-Hub-Signature', 'sha256=' . \hash_hmac( 'sha256', '<feed/>', 'secret' ) );
+		$request->set_body( '<feed/>' );
+
+		\rest_do_request( $request );
+
+		$this->assertSame( 1, \did_action( 'websub_signature_valid' ) );
+		$this->assertSame( 1, \did_action( 'websub_received' ) );
 	}
 
 	/**
