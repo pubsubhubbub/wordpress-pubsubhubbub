@@ -98,7 +98,13 @@ class Subscriber {
 		}
 
 		// Subscribe to the "self" URL found during discovery, it is the topic the hub knows.
-		$topic_url = $self_url ?? $topic_url;
+		if ( $self_url ) {
+			$self_url = \WP_Http::make_absolute_url( $self_url, $topic_url );
+
+			if ( \preg_match( '|^https?://|i', $self_url ) ) {
+				$topic_url = $self_url;
+			}
+		}
 
 		// Build callback URL.
 		$callback_url = self::get_callback_url( $subscription_id );
