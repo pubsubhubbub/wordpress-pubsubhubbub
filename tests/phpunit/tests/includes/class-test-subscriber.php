@@ -491,6 +491,28 @@ class Test_Subscriber extends \WP_UnitTestCase {
 		);
 
 		$this->assertNotWPError( $result );
+		$result = Subscriber::subscribe(
+			'https://example.com/feed',
+			'sub-1',
+			array(
+				'hub_url' => 'https://hub.example.com',
+				'secret'  => array( 'a' ),
+			)
+		);
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'websub_invalid_secret', $result->get_error_code() );
+
+		$result = Subscriber::subscribe(
+			'https://example.com/feed',
+			'sub-1',
+			array(
+				'hub_url' => 'https://hub.example.com',
+				'secret'  => null,
+			)
+		);
+
+		$this->assertNotWPError( $result );
 	}
 
 	/**

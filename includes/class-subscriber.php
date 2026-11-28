@@ -82,11 +82,11 @@ class Subscriber {
 		 */
 		$args = \apply_filters( 'websub_subscribe_args', $args, $topic_url, $subscription_id );
 
-		// The spec limits the secret to less than 200 bytes.
-		if ( \strlen( (string) $args['secret'] ) >= 200 ) {
+		// The spec limits the secret to a string of less than 200 bytes.
+		if ( $args['secret'] && ( ! \is_string( $args['secret'] ) || \strlen( $args['secret'] ) >= 200 ) ) {
 			return new \WP_Error(
 				'websub_invalid_secret',
-				\__( 'The secret must be less than 200 bytes long', 'pubsubhubbub' )
+				\__( 'The secret must be a string of less than 200 bytes', 'pubsubhubbub' )
 			);
 		}
 
