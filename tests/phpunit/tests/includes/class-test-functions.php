@@ -251,4 +251,26 @@ class Test_Functions extends \WP_UnitTestCase {
 
 		\remove_filter( 'websub_show_discovery_for_comment_feed_types', $filter );
 	}
+
+	/**
+	 * Test get_self_link keeps the port of the home URL.
+	 *
+	 * @covers \Pubsubhubbub\get_self_link
+	 */
+	public function test_get_self_link_keeps_port() {
+		$request_uri            = $_SERVER['REQUEST_URI'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$_SERVER['REQUEST_URI'] = '/feed/';
+		\add_filter(
+			'home_url',
+			static function () {
+				return 'http://example.org:8080';
+			}
+		);
+
+		$self_link = \Pubsubhubbub\get_self_link();
+
+		$_SERVER['REQUEST_URI'] = $request_uri;
+
+		$this->assertSame( 'http://example.org:8080/feed/', $self_link );
+	}
 }
