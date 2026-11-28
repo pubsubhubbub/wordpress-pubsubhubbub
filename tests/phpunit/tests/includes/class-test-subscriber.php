@@ -317,4 +317,284 @@ class Test_Subscriber extends \WP_UnitTestCase {
 
 		$this->assertEquals( 'https://hub.example.com', $captured_url );
 	}
+
+	/**
+	 * Data for test_discover_hub_from_feed.
+	 *
+	 * @return array[] Feed body.
+	 */
+	public function feed_provider() {
+		return array(
+			'atom'               => array( '<feed xmlns="http://www.w3.org/2005/Atom"><link rel="hub" href="https://hub.example.com/"/></feed>' ),
+			'rss with atom:link' => array( '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><atom:link rel="hub" href="https://hub.example.com/"/></channel></rss>' ),
+			'rss with link'      => array( '<rss><channel><link rel="hub" href="https://hub.example.com/"/></channel></rss>' ),
+		);
+	}
+
+	/**
+	 * Test discover_hub finds the hub in Atom and RSS feeds.
+	 *
+	 * @dataProvider feed_provider
+	 *
+	 * @covers ::discover_hub
+	 *
+	 * @param string $body The feed body.
+	 */
+	public function test_discover_hub_from_feed( $body ) {
+		\add_filter(
+			'pre_http_request',
+			static function () use ( $body ) {
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 200 ),
+					'body'     => $body,
+				);
+			}
+		);
+
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/feed' ) );
+	}
+
+	/**
+	 * Data for test_subscribe_uses_discovered_self_url.
+	 *
+	 * @return array[] Link header, body, expected hub.topic.
+	 */
+	public function discovery_provider() {
+		return array(
+			'link header'   => array( '<https://hub.example.com/>; rel="hub", <https://example.com/feed/>; rel="self"', '', 'https://example.com/feed/' ),
+			'atom feed'     => array( '', '<feed xmlns="http://www.w3.org/2005/Atom"><link rel="hub" href="https://hub.example.com/"/><link rel="self" href="https://example.com/feed/"/></feed>', 'https://example.com/feed/' ),
+			'rss feed'      => array( '', '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><atom:link rel="hub" href="https://hub.example.com/"/><atom:link rel="self" href="https://example.com/feed/"/></channel></rss>', 'https://example.com/feed/' ),
+			'no self link'  => array( '<https://hub.example.com/>; rel="hub"', '', 'https://example.com/feed' ),
+			'self in body'  => array( '<https://hub.example.com/>; rel="hub"', '<feed xmlns="http://www.w3.org/2005/Atom"><link rel="self" href="https://example.com/feed/"/></feed>', 'https://example.com/feed/' ),
+			'relative self' => array( '<https://hub.example.com/>; rel="hub", </feed/>; rel="self"', '', 'https://example.com/feed/' ),
+			'invalid self'  => array( '<https://hub.example.com/>; rel="hub", <mailto:me@example.com>; rel="self"', '', 'https://example.com/feed' ),
+		);
+	}
+
+	/**
+	 * Test subscribe sends the "self" URL found during discovery as hub.topic.
+	 *
+	 * @see https://www.w3.org/TR/websub/#subscriber-sends-subscription-request
+	 *
+	 * @dataProvider discovery_provider
+	 *
+	 * @covers ::subscribe
+	 * @covers ::discover_hub
+	 *
+	 * @param string $link_header The Link header of the topic.
+	 * @param string $body        The body of the topic.
+	 * @param string $expected    The expected hub.topic.
+	 */
+	public function test_subscribe_uses_discovered_self_url( $link_header, $body, $expected ) {
+		$request = array();
+		\add_filter(
+			'pre_http_request',
+			static function ( $preempt, $args, $url ) use ( &$request, $link_header, $body ) {
+				if ( 'POST' === $args['method'] ) {
+					$request = array(
+						'url'  => $url,
+						'body' => $args['body'],
+					);
+					return array(
+						'headers'  => array(),
+						'response' => array( 'code' => 202 ),
+						'body'     => '',
+					);
+				}
+
+				return array(
+					'headers'  => array( 'link' => $link_header ),
+					'response' => array( 'code' => 200 ),
+					'body'     => $body,
+				);
+			},
+			10,
+			3
+		);
+
+		$topic     = '';
+		$requested = array();
+		\add_action(
+			'websub_subscribe_success',
+			static function ( $topic_url ) use ( &$topic ) {
+				$topic = $topic_url;
+			}
+		);
+		\add_action(
+			'websub_pre_subscribe',
+			static function ( $topic_url, $subscription_id, $hub_url, $requested_url ) use ( &$requested ) {
+				$requested[] = $requested_url;
+			},
+			10,
+			4
+		);
+		\add_action(
+			'websub_subscribe_success',
+			static function ( $topic_url, $subscription_id, $response, $requested_url ) use ( &$requested ) {
+				$requested[] = $requested_url;
+			},
+			10,
+			4
+		);
+
+		Subscriber::subscribe( 'https://example.com/feed', 'sub-1' );
+
+		$this->assertSame( array( 'https://example.com/feed', 'https://example.com/feed' ), $requested );
+
+		$this->assertSame( 'https://hub.example.com/', $request['url'] );
+		$this->assertSame( $expected, $request['body']['hub.topic'] );
+		$this->assertSame( $expected, $topic );
+	}
+
+	/**
+	 * Test subscribe refuses a secret of 200 bytes or more.
+	 *
+	 * @see https://www.w3.org/TR/websub/#subscriber-sends-subscription-request
+	 *
+	 * @covers ::subscribe
+	 */
+	public function test_subscribe_secret_too_long() {
+		$requests = 0;
+		\add_filter(
+			'pre_http_request',
+			static function () use ( &$requests ) {
+				++$requests;
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 202 ),
+					'body'     => '',
+				);
+			}
+		);
+
+		$result = Subscriber::subscribe(
+			'https://example.com/feed',
+			'sub-1',
+			array(
+				'hub_url' => 'https://hub.example.com',
+				'secret'  => \str_repeat( 'a', 200 ),
+			)
+		);
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'websub_invalid_secret', $result->get_error_code() );
+		$this->assertSame( 0, $requests );
+
+		$result = Subscriber::subscribe(
+			'https://example.com/feed',
+			'sub-1',
+			array(
+				'hub_url' => 'https://hub.example.com',
+				'secret'  => \str_repeat( 'a', 199 ),
+			)
+		);
+
+		$this->assertNotWPError( $result );
+		$result = Subscriber::subscribe(
+			'https://example.com/feed',
+			'sub-1',
+			array(
+				'hub_url' => 'https://hub.example.com',
+				'secret'  => array( 'a' ),
+			)
+		);
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'websub_invalid_secret', $result->get_error_code() );
+
+		$result = Subscriber::subscribe(
+			'https://example.com/feed',
+			'sub-1',
+			array(
+				'hub_url' => 'https://hub.example.com',
+				'secret'  => null,
+			)
+		);
+
+		$this->assertNotWPError( $result );
+	}
+
+	/**
+	 * Test HTML discovery only uses links in the head.
+	 *
+	 * @see https://www.w3.org/TR/websub/#security-considerations
+	 *
+	 * @covers ::discover_hub
+	 */
+	public function test_discover_hub_html_head_only() {
+		$body = '';
+		\add_filter(
+			'pre_http_request',
+			static function () use ( &$body ) {
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 200 ),
+					'body'     => $body,
+				);
+			}
+		);
+
+		$body = '<!DOCTYPE html><html><head><link rel="hub" href="https://hub.example.com/"></head><body></body></html>';
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/' ) );
+
+		$body = '<!DOCTYPE html><html><head><title>Test</title></head><body><link rel="hub" href="https://evil.example.com/"></body></html>';
+		$this->assertWPError( Subscriber::discover_hub( 'https://example.com/' ) );
+
+		// The end tag of the head is optional in HTML.
+		$body = '<!DOCTYPE html><html><head><link rel="hub" href="https://hub.example.com/"><body></body></html>';
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/' ) );
+
+		$body = '<!DOCTYPE html><html><head><title>Test</title><body><link rel="hub" href="https://evil.example.com/"></body></html>';
+		$this->assertWPError( Subscriber::discover_hub( 'https://example.com/' ) );
+	}
+
+	/**
+	 * Test links inside feed item content are not used for discovery.
+	 *
+	 * @covers ::discover_hub
+	 */
+	public function test_discover_hub_ignores_links_in_feed_content() {
+		$body = '';
+		\add_filter(
+			'pre_http_request',
+			static function () use ( &$body ) {
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 200 ),
+					'body'     => $body,
+				);
+			}
+		);
+
+		$item = '<item><description><![CDATA[<link rel="hub" href="https://evil.example/"><link rel="self" href="https://evil.example/feed">]]></description></item>';
+
+		$body = '<rss><channel>' . $item . '</channel></rss>';
+		$this->assertWPError( Subscriber::discover_hub( 'https://example.com/feed' ) );
+
+		$body     = '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><atom:link rel="hub" href="https://hub.example.com/"/>' . $item . '</channel></rss>';
+		$self_url = 'not set';
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/feed', $self_url ) );
+		$this->assertNull( $self_url );
+	}
+
+	/**
+	 * Test XHTML pages, which parse as XML, are still discovered.
+	 *
+	 * @covers ::discover_hub
+	 */
+	public function test_discover_hub_xhtml() {
+		\add_filter(
+			'pre_http_request',
+			static function () {
+				return array(
+					'headers'  => array(),
+					'response' => array( 'code' => 200 ),
+					'body'     => '<html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="hub" href="https://hub.example.com/"/></head><body/></html>',
+				);
+			}
+		);
+
+		$this->assertSame( 'https://hub.example.com/', Subscriber::discover_hub( 'https://example.com/' ) );
+	}
 }

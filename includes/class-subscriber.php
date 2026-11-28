@@ -82,10 +82,29 @@ class Subscriber {
 		 */
 		$args = \apply_filters( 'websub_subscribe_args', $args, $topic_url, $subscription_id );
 
+		// The spec limits the secret to a string of less than 200 bytes.
+		if ( $args['secret'] && ( ! \is_string( $args['secret'] ) || \strlen( $args['secret'] ) >= 200 ) ) {
+			return new \WP_Error(
+				'websub_invalid_secret',
+				\__( 'The secret must be a string of less than 200 bytes', 'pubsubhubbub' )
+			);
+		}
+
 		// Discover hub if not provided.
-		$hub_url = $args['hub_url'] ?: self::discover_hub( $topic_url );
+		$self_url = null;
+		$hub_url  = $args['hub_url'] ?: self::discover_hub( $topic_url, $self_url );
 		if ( \is_wp_error( $hub_url ) ) {
 			return $hub_url;
+		}
+
+		// Subscribe to the "self" URL found during discovery, it is the topic the hub knows.
+		$requested_url = $topic_url;
+		if ( $self_url ) {
+			$self_url = \WP_Http::make_absolute_url( $self_url, $topic_url );
+
+			if ( \preg_match( '|^https?://|i', $self_url ) ) {
+				$topic_url = $self_url;
+			}
 		}
 
 		// Build callback URL.
@@ -94,11 +113,12 @@ class Subscriber {
 		/**
 		 * Fires before sending a subscription request.
 		 *
-		 * @param string $topic_url       The topic URL.
+		 * @param string $topic_url       The topic URL sent to the hub (the discovered "self" URL, if any).
 		 * @param string $subscription_id The subscription identifier.
 		 * @param string $hub_url         The hub URL.
+		 * @param string $requested_url   The topic URL that was passed in.
 		 */
-		\do_action( 'websub_pre_' . $mode, $topic_url, $subscription_id, $hub_url );
+		\do_action( 'websub_pre_' . $mode, $topic_url, $subscription_id, $hub_url, $requested_url );
 
 		// Build request body.
 		$body = array(
@@ -140,11 +160,12 @@ class Subscriber {
 			/**
 			 * Fires when a subscription request fails.
 			 *
-			 * @param string    $topic_url       The topic URL.
+			 * @param string    $topic_url       The topic URL sent to the hub.
 			 * @param string    $subscription_id The subscription identifier.
 			 * @param \WP_Error $error           The error object.
+			 * @param string    $requested_url   The topic URL that was passed in.
 			 */
-			\do_action( 'websub_' . $mode . '_error', $topic_url, $subscription_id, $response );
+			\do_action( 'websub_' . $mode . '_error', $topic_url, $subscription_id, $response, $requested_url );
 			return $response;
 		}
 
@@ -155,11 +176,12 @@ class Subscriber {
 			/**
 			 * Fires when a subscription request succeeds.
 			 *
-			 * @param string $topic_url       The topic URL.
+			 * @param string $topic_url       The topic URL sent to the hub.
 			 * @param string $subscription_id The subscription identifier.
 			 * @param array  $response        The HTTP response.
+			 * @param string $requested_url   The topic URL that was passed in.
 			 */
-			\do_action( 'websub_' . $mode . '_success', $topic_url, $subscription_id, $response );
+			\do_action( 'websub_' . $mode . '_success', $topic_url, $subscription_id, $response, $requested_url );
 			return $response;
 		}
 
@@ -176,7 +198,8 @@ class Subscriber {
 			)
 		);
 
-		\do_action( 'websub_' . $mode . '_error', $topic_url, $subscription_id, $error );
+		/** This action is documented in includes/class-subscriber.php */
+		\do_action( 'websub_' . $mode . '_error', $topic_url, $subscription_id, $error, $requested_url );
 
 		return $error;
 	}
@@ -199,11 +222,14 @@ class Subscriber {
 	/**
 	 * Discover hub URL from a topic URL.
 	 *
-	 * @param string $topic_url The topic URL to discover hub from.
+	 * @see https://www.w3.org/TR/websub/#discovery
+	 *
+	 * @param string      $topic_url The topic URL to discover hub from.
+	 * @param string|null $self_url  Optional. Set to the "self" URL found next to the hub, null if there is none.
 	 *
 	 * @return string|\WP_Error The hub URL on success, WP_Error on failure.
 	 */
-	public static function discover_hub( $topic_url ) {
+	public static function discover_hub( $topic_url, &$self_url = null ) {
 		$response = \wp_safe_remote_get(
 			$topic_url,
 			array(
@@ -216,17 +242,23 @@ class Subscriber {
 			return $response;
 		}
 
+		$link_header = \wp_remote_retrieve_header( $response, 'link' );
+		$body        = \wp_remote_retrieve_body( $response );
+
 		// Check Link headers first.
-		$hub_url = self::parse_link_header( \wp_remote_retrieve_header( $response, 'link' ), 'hub' );
+		$hub_url = self::parse_link_header( $link_header, 'hub' );
 		if ( $hub_url ) {
+			// The self link may only be in the feed, next to a hub that is only in the header.
+			$self_url = self::parse_link_header( $link_header, 'self' ) ?: ( $body ? self::parse_feed_for_hub( $body, 'self' ) : false );
+			$self_url = $self_url ?: null;
 			return $hub_url;
 		}
 
 		// Parse body for link elements.
-		$body = \wp_remote_retrieve_body( $response );
 		if ( ! empty( $body ) ) {
 			$hub_url = self::parse_feed_for_hub( $body );
 			if ( $hub_url ) {
+				$self_url = self::parse_feed_for_hub( $body, 'self' ) ?: null;
 				return $hub_url;
 			}
 		}
@@ -259,13 +291,14 @@ class Subscriber {
 	}
 
 	/**
-	 * Parse feed content for hub link.
+	 * Parse feed content for a hub (or other) link.
 	 *
 	 * @param string $content The feed content.
+	 * @param string $rel     The rel value to find. Default 'hub'.
 	 *
-	 * @return string|false The hub URL if found, false otherwise.
+	 * @return string|false The URL if found, false otherwise.
 	 */
-	protected static function parse_feed_for_hub( $content ) {
+	protected static function parse_feed_for_hub( $content, $rel = 'hub' ) {
 		// Try to parse as XML (Atom/RSS).
 		\libxml_use_internal_errors( true );
 
@@ -285,8 +318,9 @@ class Subscriber {
 			// Atom feed.
 			if ( isset( $namespaces[''] ) && false !== \strpos( $namespaces[''], 'Atom' ) ) {
 				foreach ( $xml->link as $link ) {
-					if ( 'hub' === (string) $link['rel'] ) {
-						return (string) $link['href'];
+					$attrs = $link->attributes();
+					if ( $rel === (string) $attrs['rel'] ) {
+						return (string) $attrs['href'];
 					}
 				}
 			}
@@ -294,8 +328,9 @@ class Subscriber {
 			// RSS with Atom namespace.
 			if ( isset( $namespaces['atom'] ) && isset( $xml->channel ) ) {
 				foreach ( $xml->channel->children( $namespaces['atom'] )->link as $link ) {
-					if ( 'hub' === (string) $link['rel'] ) {
-						return (string) $link['href'];
+					$attrs = $link->attributes();
+					if ( $rel === (string) $attrs['rel'] ) {
+						return (string) $attrs['href'];
 					}
 				}
 			}
@@ -303,21 +338,35 @@ class Subscriber {
 			// Check channel directly for RSS.
 			if ( isset( $xml->channel ) ) {
 				foreach ( $xml->channel->link as $link ) {
-					if ( 'hub' === (string) $link['rel'] ) {
-						return (string) $link['href'];
+					$attrs = $link->attributes();
+					if ( $rel === (string) $attrs['rel'] ) {
+						return (string) $attrs['href'];
 					}
 				}
+			}
+
+			// A feed only declares links on its root, never search the item content.
+			if ( isset( $xml->channel ) || ( isset( $namespaces[''] ) && false !== \strpos( $namespaces[''], 'Atom' ) ) ) {
+				\libxml_clear_errors();
+				return false;
 			}
 		}
 
 		\libxml_clear_errors();
 
-		// Try HTML parsing as fallback.
-		if ( \preg_match( '/<link[^>]+rel=["\']?hub["\']?[^>]+href=["\']?([^"\'>\s]+)["\']?/i', $content, $matches ) ) {
+		// Try HTML parsing as fallback, only in the <head> if there is one (WebSub security considerations).
+		// The end tag of the head is optional, so the head also ends where the body starts.
+		if ( \preg_match( '/<head[\s>]/i', $content, $head, \PREG_OFFSET_CAPTURE ) ) {
+			$content = \preg_split( '/<\/head>|<body[\s>]/i', \substr( $content, $head[0][1] ), 2 )[0];
+		}
+
+		$rel = \preg_quote( $rel, '/' );
+
+		if ( \preg_match( '/<link[^>]+rel=["\']?' . $rel . '["\']?[^>]+href=["\']?([^"\'>\s]+)["\']?/i', $content, $matches ) ) {
 			return $matches[1];
 		}
 
-		if ( \preg_match( '/<link[^>]+href=["\']?([^"\'>\s]+)["\']?[^>]+rel=["\']?hub["\']?/i', $content, $matches ) ) {
+		if ( \preg_match( '/<link[^>]+href=["\']?([^"\'>\s]+)["\']?[^>]+rel=["\']?' . $rel . '["\']?/i', $content, $matches ) ) {
 			return $matches[1];
 		}
 

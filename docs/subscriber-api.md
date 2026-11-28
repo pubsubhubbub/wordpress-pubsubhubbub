@@ -20,10 +20,20 @@ do_action(
     'my-plugin-subscription-123',     // Unique subscription ID
     array(
         'hub_url'       => '',        // Optional: specific hub URL (auto-discovered if empty)
-        'secret'        => 'my-secret', // Optional: HMAC secret for signature verification
+        'secret'        => 'my-secret', // Optional: HMAC secret for signature verification (less than 200 bytes)
         'lease_seconds' => 86400,     // Optional: requested lease duration
     )
 );
+```
+
+If the hub is auto-discovered, the plugin subscribes to the `rel="self"` URL the feed advertises, as the spec requires. That URL can differ from the one you passed (for example `https://example.com/feed/` instead of `https://example.com/feed`). The hub uses it as `hub.topic` when it verifies the subscription, so store the topic you get from `websub_pre_subscribe`, and use it to unsubscribe. The URL you passed is the fourth argument of `websub_pre_subscribe`, `websub_subscribe_success` and `websub_subscribe_error`, if you need to match it to your own data:
+
+```php
+add_action( 'websub_pre_subscribe', function( $topic, $subscription_id ) {
+    if ( 0 === strpos( $subscription_id, 'my-plugin-' ) ) {
+        update_option( 'my_plugin_sub_' . $subscription_id, $topic );
+    }
+}, 10, 2 );
 ```
 
 ## Unsubscribing from a Feed
@@ -31,7 +41,7 @@ do_action(
 ```php
 do_action(
     'websub_unsubscribe',
-    'https://example.com/feed.xml',  // Topic URL
+    get_option( 'my_plugin_sub_my-plugin-subscription-123' ), // Topic URL stored from websub_pre_subscribe
     'my-plugin-subscription-123',     // Subscription ID
     'https://hub.example.com'         // Hub URL
 );
@@ -57,7 +67,7 @@ add_filter( 'websub_verify_subscription', function( $allow, $subscription_id, $t
 
 ## Providing Secrets for Signature Verification
 
-If you provided a secret when subscribing, you must return it for signature verification:
+If you provided a secret when subscribing, you must return it for signature verification. When a secret is returned, content without a valid `X-Hub-Signature` is ignored: `websub_received` does not fire, `websub_signature_invalid` fires instead, and the hub still gets a `200`.
 
 ```php
 add_filter( 'websub_subscription_secret', function( $secret, $subscription_id ) {
@@ -99,6 +109,7 @@ class My_Feed_Reader {
         add_filter( 'websub_subscription_secret', array( $this, 'get_secret' ), 10, 2 );
         add_action( 'websub_received', array( $this, 'handle_content' ), 10, 4 );
         add_action( 'websub_verified', array( $this, 'subscription_verified' ), 10, 4 );
+        add_action( 'websub_pre_subscribe', array( $this, 'store_topic' ), 10, 2 );
     }
 
     /**
@@ -109,13 +120,21 @@ class My_Feed_Reader {
         $secret = wp_generate_password( 32, false );
 
         // Store subscription data
-        update_option( 'my_reader_topic_' . $subscription_id, $feed_url );
         update_option( 'my_reader_secret_' . $subscription_id, $secret );
 
         // Trigger subscription
         do_action( 'websub_subscribe', $feed_url, $subscription_id, array(
             'secret' => $secret,
         ) );
+    }
+
+    /**
+     * Store the topic that is sent to the hub (the discovered "self" URL).
+     */
+    public function store_topic( $topic, $subscription_id ) {
+        if ( 0 === strpos( $subscription_id, 'my-reader-' ) ) {
+            update_option( 'my_reader_topic_' . $subscription_id, $topic );
+        }
     }
 
     /**
@@ -150,7 +169,10 @@ class My_Feed_Reader {
 
         if ( 'subscribe' === $mode ) {
             update_option( 'my_reader_active_' . $subscription_id, true );
-            update_option( 'my_reader_expires_' . $subscription_id, time() + $lease_seconds );
+            // The hub may leave out hub.lease_seconds.
+            if ( $lease_seconds ) {
+                update_option( 'my_reader_expires_' . $subscription_id, time() + $lease_seconds );
+            }
         } else {
             delete_option( 'my_reader_active_' . $subscription_id );
         }
