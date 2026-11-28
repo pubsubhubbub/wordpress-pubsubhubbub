@@ -35,8 +35,6 @@ function get_hubs() {
  * @return boolean
  */
 function show_discovery() {
-	$show_discovery = false;
-
 	/**
 	 * Filter the list of feed types that show WebSub discovery.
 	 *
@@ -57,13 +55,11 @@ function show_discovery() {
 	$supported_comment_feed_types = \apply_filters_deprecated( 'pubsubhubbub_show_discovery_for_comment_feed_types', array( get_supported_comment_feed_types() ), '4.0.0', 'websub_show_discovery_for_comment_feed_types' );
 	$supported_comment_feed_types = \apply_filters( 'websub_show_discovery_for_comment_feed_types', $supported_comment_feed_types );
 
-	if (
+	$show_discovery = (
 		( \is_feed( $supported_feed_types ) && ! \is_date() && ! \is_post_type_archive() && ! \is_singular() ) ||
 		( \is_feed( $supported_comment_feed_types ) && \is_singular() ) ||
 		( \is_home() && \current_theme_supports( 'microformats2' ) )
-	) {
-		$show_discovery = true;
-	}
+	);
 
 	/**
 	 * Filter whether to show WebSub discovery links.

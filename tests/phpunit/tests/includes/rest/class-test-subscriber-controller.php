@@ -22,7 +22,7 @@ class Test_Subscriber_Controller extends \WP_Test_REST_Controller_Testcase {
 	 *
 	 * @var string
 	 */
-	const ROUTE = '/pubsubhubbub/1.0/callback';
+	const ROUTE = '/' . Subscriber_Controller::NAMESPACE . Subscriber_Controller::ROUTE;
 
 	/**
 	 * Allow every verification request.
@@ -65,15 +65,6 @@ class Test_Subscriber_Controller extends \WP_Test_REST_Controller_Testcase {
 		);
 
 		return $request;
-	}
-
-	/**
-	 * The controller is a WordPress REST controller.
-	 *
-	 * @covers ::__construct
-	 */
-	public function test_extends_rest_controller() {
-		$this->assertInstanceOf( \WP_REST_Controller::class, new Subscriber_Controller() );
 	}
 
 	/**

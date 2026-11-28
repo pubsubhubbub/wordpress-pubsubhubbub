@@ -57,7 +57,7 @@ class Subscriber_Controller extends \WP_REST_Controller {
 	public function register_routes() {
 		\register_rest_route(
 			$this->namespace,
-			'/' . $this->rest_base,
+			self::ROUTE,
 			array(
 				'args' => array(
 					'subscription_id' => array(
@@ -201,37 +201,37 @@ class Subscriber_Controller extends \WP_REST_Controller {
 		$link_header     = $request->get_header( 'Link' );
 		$topic           = $link_header ? Subscriber::get_topic_from_link_header( $link_header ) : '';
 
-		// Verify signature if present.
-		if ( $signature ) {
-			/**
-			 * Filter to get the secret for a subscription.
-			 *
-			 * @param string $secret          The secret. Default empty.
-			 * @param string $subscription_id The subscription identifier.
-			 */
-			$secret = \apply_filters( 'websub_subscription_secret', '', $subscription_id );
+		/**
+		 * Filter to get the secret for a subscription.
+		 *
+		 * Only called when the hub sent a signature.
+		 *
+		 * @param string $secret          The secret. Default empty.
+		 * @param string $subscription_id The subscription identifier.
+		 */
+		$secret = $signature ? \apply_filters( 'websub_subscription_secret', '', $subscription_id ) : '';
 
-			if ( $secret ) {
-				if ( Subscriber::verify_signature( $content, $signature, $secret ) ) {
-					/**
-					 * Fires when signature verification succeeds.
-					 *
-					 * @param string $subscription_id The subscription identifier.
-					 * @param string $topic           The topic URL.
-					 */
-					\do_action( 'websub_signature_valid', $subscription_id, $topic );
-				} else {
-					/**
-					 * Fires when signature verification fails.
-					 *
-					 * Per spec the content is locally ignored, but MAY be acknowledged with 2xx.
-					 *
-					 * @param string $subscription_id The subscription identifier.
-					 * @param string $topic           The topic URL.
-					 * @param string $signature       The received signature.
-					 */
-					\do_action( 'websub_signature_invalid', $subscription_id, $topic, $signature );
-				}
+		// Verify signature if present.
+		if ( $secret ) {
+			if ( Subscriber::verify_signature( $content, $signature, $secret ) ) {
+				/**
+				 * Fires when signature verification succeeds.
+				 *
+				 * @param string $subscription_id The subscription identifier.
+				 * @param string $topic           The topic URL.
+				 */
+				\do_action( 'websub_signature_valid', $subscription_id, $topic );
+			} else {
+				/**
+				 * Fires when signature verification fails.
+				 *
+				 * Per spec the content is locally ignored, but MAY be acknowledged with 2xx.
+				 *
+				 * @param string $subscription_id The subscription identifier.
+				 * @param string $topic           The topic URL.
+				 * @param string $signature       The received signature.
+				 */
+				\do_action( 'websub_signature_invalid', $subscription_id, $topic, $signature );
 			}
 		}
 
@@ -261,7 +261,7 @@ class Subscriber_Controller extends \WP_REST_Controller {
 	 * @return bool Whether the request has been served.
 	 */
 	public function serve_challenge( $served, $result, $request ) {
-		if ( $served || '/' . $this->namespace . '/' . $this->rest_base !== $request->get_route() ) {
+		if ( $served || '/' . $this->namespace . self::ROUTE !== $request->get_route() ) {
 			return $served;
 		}
 
