@@ -22,14 +22,14 @@ class Pubsubhubbub {
 	 *
 	 * @var Pubsubhubbub
 	 */
-	private static $instance;
+	private static ?self $instance = null;
 
 	/**
 	 * Default hub URLs.
 	 *
 	 * @var array
 	 */
-	const DEFAULT_HUBS = array(
+	public const DEFAULT_HUBS = array(
 		'https://pubsubhubbub.appspot.com',
 		'https://pubsubhubbub.superfeedr.com',
 		'https://websubhub.com/hub',
@@ -40,14 +40,14 @@ class Pubsubhubbub {
 	 *
 	 * @var boolean
 	 */
-	private $initialized = false;
+	private bool $initialized = false;
 
 	/**
 	 * Get the instance of the class.
 	 *
 	 * @return Pubsubhubbub
 	 */
-	public static function get_instance() {
+	public static function get_instance(): self {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
 		}
@@ -65,7 +65,7 @@ class Pubsubhubbub {
 	/**
 	 * Initialize the plugin.
 	 */
-	public function init() {
+	public function init(): void {
 		if ( $this->initialized ) {
 			return;
 		}
@@ -83,14 +83,14 @@ class Pubsubhubbub {
 	 *
 	 * @return string
 	 */
-	public function get_version() {
+	public function get_version(): string {
 		return PUBSUBHUBBUB_VERSION;
 	}
 
 	/**
 	 * Register hooks.
 	 */
-	public function register_hooks() {
+	public function register_hooks(): void {
 		// Publisher integration.
 		\add_action( 'publish_post', array( Publisher::class, 'publish_post' ) );
 		// phpcs:ignore Squiz.Commenting.InlineComment.InvalidEndChar
@@ -112,7 +112,7 @@ class Pubsubhubbub {
 	/**
 	 * Register admin hooks.
 	 */
-	public function register_admin_hooks() {
+	public function register_admin_hooks(): void {
 		\add_action( 'admin_init', array( Admin::class, 'register_settings' ) );
 		\add_action( 'admin_menu', array( Admin::class, 'add_plugin_menu' ) );
 	}
@@ -120,8 +120,8 @@ class Pubsubhubbub {
 	/**
 	 * Register REST API hooks.
 	 */
-	public function register_rest_hooks() {
-		\add_action( 'rest_api_init', array( Subscriber_Controller::class, 'register_routes' ) );
+	public function register_rest_hooks(): void {
+		\add_action( 'rest_api_init', array( new Subscriber_Controller(), 'register_routes' ) );
 	}
 
 	/**
@@ -129,7 +129,7 @@ class Pubsubhubbub {
 	 *
 	 * These hooks allow other plugins to trigger subscriptions via do_action().
 	 */
-	public function register_subscriber_hooks() {
+	public function register_subscriber_hooks(): void {
 		\add_action( 'websub_subscribe', array( Subscriber::class, 'subscribe' ), 10, 3 );
 		\add_action( 'websub_unsubscribe', array( Subscriber::class, 'unsubscribe' ), 10, 3 );
 	}

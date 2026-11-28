@@ -23,7 +23,7 @@ class Discovery {
 	 *
 	 * @return void
 	 */
-	public static function add_atom_link_tag() {
+	public static function add_atom_link_tag(): void {
 		// Check if current url is one of the feed urls.
 		if ( ! show_discovery() ) {
 			return;
@@ -47,7 +47,7 @@ class Discovery {
 	 *
 	 * @return void
 	 */
-	public static function add_rss_link_tag() {
+	public static function add_rss_link_tag(): void {
 		// Check if current url is one of the feed urls.
 		if ( ! show_discovery() ) {
 			return;
@@ -69,7 +69,7 @@ class Discovery {
 	 *
 	 * @return void
 	 */
-	public static function add_rss_ns_link() {
+	public static function add_rss_ns_link(): void {
 		echo ' xmlns:atom="http://www.w3.org/2005/Atom" ' . PHP_EOL;
 	}
 
@@ -80,7 +80,7 @@ class Discovery {
 	 *
 	 * @return void
 	 */
-	public static function template_redirect() {
+	public static function template_redirect(): void {
 		// Check if current url is one of the feed urls.
 		if ( ! show_discovery() ) {
 			return;

@@ -23,7 +23,7 @@ class Publisher {
 	 *
 	 * @return void
 	 */
-	public static function publish_post( $post_id ) {
+	public static function publish_post( $post_id ): void {
 		// We want to notify the hub for every feed.
 		$feed_urls = self::get_feed_urls_by_post_id( $post_id );
 
@@ -38,11 +38,12 @@ class Publisher {
 	 *
 	 * @return void
 	 */
-	public static function publish_comment( $comment_id ) {
+	public static function publish_comment( $comment_id ): void {
 		// Get default comment-feeds.
-		$feed_urls   = array();
-		$feed_urls[] = \get_bloginfo( 'comments_atom_url' );
-		$feed_urls[] = \get_bloginfo( 'comments_rss2_url' );
+		$feed_urls = array(
+			\get_bloginfo( 'comments_atom_url' ),
+			\get_bloginfo( 'comments_rss2_url' ),
+		);
 
 		/**
 		 * Filter the list of comment feed URLs to publish to the hub.
@@ -122,7 +123,7 @@ class Publisher {
 	 *
 	 * @return void
 	 */
-	public static function publish_to_hub( $feed_urls ) {
+	public static function publish_to_hub( $feed_urls ): void {
 		// Remove dups (ie. they all point to feedburner).
 		$feed_urls = \array_unique( $feed_urls );
 
@@ -171,9 +172,7 @@ class Publisher {
 		 * @param array $hub_urls List of hub URLs.
 		 */
 		$hub_urls = \apply_filters_deprecated( 'pubsubhubbub_hub_urls', array( $hub_urls ), '4.0.0', 'websub_hub_urls' );
-		$hub_urls = \apply_filters( 'websub_hub_urls', $hub_urls );
-
-		return $hub_urls;
+		return \apply_filters( 'websub_hub_urls', $hub_urls );
 	}
 
 	/**
@@ -223,8 +222,6 @@ class Publisher {
 		 * @param int   $post_id   The post ID that triggered the publish.
 		 */
 		$feed_urls = \apply_filters_deprecated( 'pubsubhubbub_feed_urls', array( $feed_urls, $post_id ), '4.0.0', 'websub_feed_urls' );
-		$feed_urls = \apply_filters( 'websub_feed_urls', $feed_urls, $post_id );
-
-		return $feed_urls;
+		return \apply_filters( 'websub_feed_urls', $feed_urls, $post_id );
 	}
 }
