@@ -169,7 +169,10 @@ class My_Feed_Reader {
 
         if ( 'subscribe' === $mode ) {
             update_option( 'my_reader_active_' . $subscription_id, true );
-            update_option( 'my_reader_expires_' . $subscription_id, time() + $lease_seconds );
+            // The hub may leave out hub.lease_seconds.
+            if ( $lease_seconds ) {
+                update_option( 'my_reader_expires_' . $subscription_id, time() + $lease_seconds );
+            }
         } else {
             delete_option( 'my_reader_active_' . $subscription_id );
         }
