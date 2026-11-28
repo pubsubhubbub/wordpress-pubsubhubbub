@@ -366,6 +366,7 @@ class Test_Subscriber extends \WP_UnitTestCase {
 			'atom feed'     => array( '', '<feed xmlns="http://www.w3.org/2005/Atom"><link rel="hub" href="https://hub.example.com/"/><link rel="self" href="https://example.com/feed/"/></feed>', 'https://example.com/feed/' ),
 			'rss feed'      => array( '', '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><atom:link rel="hub" href="https://hub.example.com/"/><atom:link rel="self" href="https://example.com/feed/"/></channel></rss>', 'https://example.com/feed/' ),
 			'no self link'  => array( '<https://hub.example.com/>; rel="hub"', '', 'https://example.com/feed' ),
+			'self in body'  => array( '<https://hub.example.com/>; rel="hub"', '<feed xmlns="http://www.w3.org/2005/Atom"><link rel="self" href="https://example.com/feed/"/></feed>', 'https://example.com/feed/' ),
 			'relative self' => array( '<https://hub.example.com/>; rel="hub", </feed/>; rel="self"', '', 'https://example.com/feed/' ),
 			'invalid self'  => array( '<https://hub.example.com/>; rel="hub", <mailto:me@example.com>; rel="self"', '', 'https://example.com/feed' ),
 		);

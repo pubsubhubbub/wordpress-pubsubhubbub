@@ -237,16 +237,19 @@ class Subscriber {
 			return $response;
 		}
 
-		// Check Link headers first.
 		$link_header = \wp_remote_retrieve_header( $response, 'link' );
-		$hub_url     = self::parse_link_header( $link_header, 'hub' );
+		$body        = \wp_remote_retrieve_body( $response );
+
+		// Check Link headers first.
+		$hub_url = self::parse_link_header( $link_header, 'hub' );
 		if ( $hub_url ) {
-			$self_url = self::parse_link_header( $link_header, 'self' ) ?: null;
+			// The self link may only be in the feed, next to a hub that is only in the header.
+			$self_url = self::parse_link_header( $link_header, 'self' ) ?: ( $body ? self::parse_feed_for_hub( $body, 'self' ) : false );
+			$self_url = $self_url ?: null;
 			return $hub_url;
 		}
 
 		// Parse body for link elements.
-		$body = \wp_remote_retrieve_body( $response );
 		if ( ! empty( $body ) ) {
 			$hub_url = self::parse_feed_for_hub( $body );
 			if ( $hub_url ) {
