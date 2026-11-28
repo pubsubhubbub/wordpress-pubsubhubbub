@@ -78,11 +78,12 @@ function show_discovery() {
  * @return string The self link URL.
  */
 function get_self_link(): string {
-	$host = \wp_parse_url( \home_url() );
+	$home = \wp_parse_url( \home_url() );
+	$host = $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
 	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 	$request_uri = \wp_unslash( $_SERVER['REQUEST_URI'] ?? '' );
 
-	return \esc_url( \apply_filters( 'self_link', \set_url_scheme( \sprintf( 'http://%s%s', $host['host'], $request_uri ) ) ) );
+	return \esc_url( \apply_filters( 'self_link', \set_url_scheme( \sprintf( 'http://%s%s', $host, $request_uri ) ) ) );
 }
 
 /**

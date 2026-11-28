@@ -344,7 +344,7 @@ class Subscriber {
 		}
 
 		$algorithm = \strtolower( $matches[1] );
-		$signature = $matches[2];
+		$signature = \strtolower( $matches[2] );
 
 		$expected = \hash_hmac( $algorithm, $body, $secret );
 

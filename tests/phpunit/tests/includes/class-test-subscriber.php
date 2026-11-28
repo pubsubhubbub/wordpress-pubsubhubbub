@@ -55,6 +55,17 @@ class Test_Subscriber extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Test verify_signature accepts an uppercase hex signature.
+	 *
+	 * @covers ::verify_signature
+	 */
+	public function test_verify_signature_uppercase_hex() {
+		$signature = 'SHA256=' . \strtoupper( \hash_hmac( 'sha256', 'test content body', 'mysecret' ) );
+
+		$this->assertTrue( Subscriber::verify_signature( 'test content body', $signature, 'mysecret' ) );
+	}
+
+	/**
 	 * Test verify_signature with valid SHA1 signature.
 	 *
 	 * @covers ::verify_signature
