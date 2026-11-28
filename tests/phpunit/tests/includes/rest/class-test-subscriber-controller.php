@@ -109,6 +109,53 @@ class Test_Subscriber_Controller extends \WP_Test_REST_Controller_Testcase {
 	}
 
 	/**
+	 * Data for test_get_item_lease_seconds.
+	 *
+	 * @return array[] Mode and expected lease seconds.
+	 */
+	public function lease_provider() {
+		return array(
+			'subscribe'   => array( 'subscribe', 86400 ),
+			'unsubscribe' => array( 'unsubscribe', null ),
+		);
+	}
+
+	/**
+	 * Lease seconds are only passed on for subscribe, the spec says to ignore them for unsubscribe.
+	 *
+	 * @see https://www.w3.org/TR/websub/#hub-verifies-intent
+	 *
+	 * @dataProvider lease_provider
+	 *
+	 * @covers ::get_item
+	 *
+	 * @param string   $mode     The hub.mode.
+	 * @param int|null $expected The expected lease seconds.
+	 */
+	public function test_get_item_lease_seconds( $mode, $expected ) {
+		$lease = false;
+		\add_action(
+			'websub_verified',
+			static function ( $subscription_id, $topic, $lease_seconds ) use ( &$lease ) {
+				$lease = $lease_seconds;
+			},
+			10,
+			3
+		);
+
+		\rest_do_request(
+			$this->verification_request(
+				array(
+					'hub_mode'          => $mode,
+					'hub_lease_seconds' => 86400,
+				)
+			)
+		);
+
+		$this->assertSame( $expected, $lease );
+	}
+
+	/**
 	 * The challenge is sent as the raw body, not as a JSON string.
 	 *
 	 * @see https://www.w3.org/TR/websub/#hub-verifies-intent

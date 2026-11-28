@@ -127,8 +127,10 @@ class Subscriber_Controller extends \WP_REST_Controller {
 		$mode            = $request->get_param( 'hub_mode' );
 		$topic           = $request->get_param( 'hub_topic' );
 		$challenge       = $request->get_param( 'hub_challenge' );
-		$lease_seconds   = $request->get_param( 'hub_lease_seconds' );
 		$reason          = $request->get_param( 'hub_reason' );
+
+		// Per spec, lease seconds must be ignored for unsubscribe.
+		$lease_seconds = 'subscribe' === $mode ? $request->get_param( 'hub_lease_seconds' ) : null;
 
 		// Handle denial notification.
 		if ( 'denied' === $mode ) {
@@ -176,7 +178,7 @@ class Subscriber_Controller extends \WP_REST_Controller {
 		 *
 		 * @param string $subscription_id The subscription identifier.
 		 * @param string $topic           The topic URL.
-		 * @param int    $lease_seconds   The lease duration in seconds.
+		 * @param int|null $lease_seconds The lease duration in seconds, null for unsubscribe.
 		 * @param string $mode            The mode ('subscribe' or 'unsubscribe').
 		 */
 		\do_action( 'websub_verified', $subscription_id, $topic, $lease_seconds, $mode );
