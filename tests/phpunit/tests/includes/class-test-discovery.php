@@ -17,19 +17,6 @@ use Pubsubhubbub\Discovery;
 class Test_Discovery extends \WP_UnitTestCase {
 
 	/**
-	 * Test add_rss_ns_link outputs correct namespace.
-	 *
-	 * @covers ::add_rss_ns_link
-	 */
-	public function test_add_rss_ns_link() {
-		\ob_start();
-		Discovery::add_rss_ns_link();
-		$output = \ob_get_clean();
-
-		$this->assertStringContainsString( 'xmlns:atom="http://www.w3.org/2005/Atom"', $output );
-	}
-
-	/**
 	 * Test add_feed_namespaces adds the Atom namespace to the rdf-feed only.
 	 *
 	 * @covers ::add_feed_namespaces
