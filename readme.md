@@ -9,7 +9,7 @@
 - License URI: http://opensource.org/licenses/MIT
 - Requires at least: 6.0
 - Tested up to: 7.2
-- Stable tag: 4.1.0
+- Stable tag: 4.1.1
 - Requires PHP: 7.4
 
 A WebSub plugin for WordPress that enables real-time publishing and subscription capabilities.
@@ -97,6 +97,11 @@ For a complete list of available actions and filters, see the [Hooks Wiki](https
 ## Changelog
 
 Project maintained on GitHub at [pubsubhubbub/wordpress-pubsubhubbub](https://github.com/pubsubhubbub/wordpress-pubsubhubbub).
+
+### 4.1.1
+
+* The Atom namespace of the RDF feed is added with the `wp_feed_namespaces` filter of WordPress 7.2, so it can not be printed twice ([#50](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/50))
+* On WordPress < 7.2 the hub and self links are no longer added to the RDF feed. The `Link` headers are still sent ([#50](https://github.com/pubsubhubbub/wordpress-pubsubhubbub/pull/50))
 
 ### 4.1.0
 

@@ -65,12 +65,19 @@ class Discovery {
 	}
 
 	/**
-	 * Add Atom namespace to rdf-feed.
+	 * Add Atom namespace to the namespaces of the rdf-feed.
 	 *
-	 * @return void
+	 * @param array  $namespaces Array of namespace URIs, keyed by their prefix.
+	 * @param string $type       Type of feed.
+	 *
+	 * @return array The namespaces.
 	 */
-	public static function add_rss_ns_link(): void {
-		echo ' xmlns:atom="http://www.w3.org/2005/Atom" ' . PHP_EOL;
+	public static function add_feed_namespaces( $namespaces, $type ): array {
+		if ( 'rdf' === $type ) {
+			$namespaces['atom'] = 'http://www.w3.org/2005/Atom';
+		}
+
+		return $namespaces;
 	}
 
 	/**

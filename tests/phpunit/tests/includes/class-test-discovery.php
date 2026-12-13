@@ -17,16 +17,19 @@ use Pubsubhubbub\Discovery;
 class Test_Discovery extends \WP_UnitTestCase {
 
 	/**
-	 * Test add_rss_ns_link outputs correct namespace.
+	 * Test add_feed_namespaces adds the Atom namespace to the rdf-feed only.
 	 *
-	 * @covers ::add_rss_ns_link
+	 * @covers ::add_feed_namespaces
 	 */
-	public function test_add_rss_ns_link() {
-		\ob_start();
-		Discovery::add_rss_ns_link();
-		$output = \ob_get_clean();
+	public function test_add_feed_namespaces() {
+		$this->assertSame(
+			array( 'atom' => 'http://www.w3.org/2005/Atom' ),
+			Discovery::add_feed_namespaces( array(), 'rdf' )
+		);
 
-		$this->assertStringContainsString( 'xmlns:atom="http://www.w3.org/2005/Atom"', $output );
+		foreach ( array( 'rss2', 'rss2-comments', 'atom', 'atom-comments' ) as $type ) {
+			$this->assertSame( array(), Discovery::add_feed_namespaces( array(), $type ), $type );
+		}
 	}
 
 	/**
