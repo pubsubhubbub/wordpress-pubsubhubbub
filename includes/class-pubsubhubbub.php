@@ -104,7 +104,12 @@ class Pubsubhubbub {
 		\add_action( 'comments_atom_head', array( Discovery::class, 'add_atom_link_tag' ) );
 		\add_action( 'commentsrss2_head', array( Discovery::class, 'add_rss_link_tag' ) );
 
-		\add_action( 'rdf_ns', array( Discovery::class, 'add_rss_ns_link' ) );
+		if ( \function_exists( 'wp_get_feed_namespaces' ) ) {
+			\add_filter( 'wp_feed_namespaces', array( Discovery::class, 'add_feed_namespaces' ), 10, 2 );
+		} else {
+			// WordPress < 7.2.
+			\add_action( 'rdf_ns', array( Discovery::class, 'add_rss_ns_link' ) );
+		}
 
 		\add_action( 'template_redirect', array( Discovery::class, 'template_redirect' ) );
 	}

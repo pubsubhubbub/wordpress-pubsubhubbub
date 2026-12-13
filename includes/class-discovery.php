@@ -65,7 +65,25 @@ class Discovery {
 	}
 
 	/**
+	 * Add Atom namespace to the namespaces of the rdf-feed.
+	 *
+	 * @param array  $namespaces Array of namespace URIs, keyed by their prefix.
+	 * @param string $type       Type of feed.
+	 *
+	 * @return array The namespaces.
+	 */
+	public static function add_feed_namespaces( $namespaces, $type ) {
+		if ( 'rdf' === $type ) {
+			$namespaces['atom'] = 'http://www.w3.org/2005/Atom';
+		}
+
+		return $namespaces;
+	}
+
+	/**
 	 * Add Atom namespace to rdf-feed.
+	 *
+	 * Only used on WordPress < 7.2, which has no `wp_feed_namespaces` filter.
 	 *
 	 * @return void
 	 */
